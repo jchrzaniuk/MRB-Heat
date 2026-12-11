@@ -1,0 +1,22 @@
+# MRB-Heat: ten sam wsad co xiao-s3-plus-pasywny.yaml, ale dane idą przez MQTT
+# zamiast natywnego API ESPHome. Home Assistant sam wykrywa encje (MQTT Discovery).
+#
+#   esphome run esphome/examples/xiao-s3-mqtt.yaml
+#
+# Natywne API jest wyłączone: przy obu naraz Home Assistant pokazałby każdą encję dwa razy.
+# Tematy: mrb-heat/... (stany, status online/offline), homeassistant/... (discovery).
+
+packages:
+  baza: !include xiao-s3-plus-pasywny.yaml
+
+api: !remove
+
+mqtt:
+  broker: !secret mqtt_broker
+  port: 1883
+  username: !secret mqtt_user        # puste = broker bez logowania
+  password: !secret mqtt_password
+  discovery: true
+  discovery_prefix: homeassistant
+  # unique_id z adresem MAC: dwie płytki o tej samej nazwie nie nadpiszą sobie encji w HA
+  discovery_unique_id_generator: mac

@@ -1,0 +1,11 @@
+# Przypadki dla wyroczni (tools/plumframe_oracle.py) i dla ctest (CMakeLists.txt).
+# Sciezki wzgledem lib/plumframe/tests/. Wynik oczekiwany: expected/NAZWA.expected.json.
+#   stream NAZWA PLIK_BIN          strumień RS-485, liczniki porównywane z tools/plum_sim.py
+#   cases  NAZWA PLIK_JSON RODZAJ [SCHEMAT_JSON]  wektory PyPlumIO (message.items) + obciecia + mutacje (bez srednikow w komentarzach!)
+#          RODZAJ: sensor | version | regdata_schema | regdata (regdata: 5. kolumna = plik ze schematem EM350P2)
+stream down3 fixtures/emulator/down3.bin
+stream down fixtures/emulator/down.bin
+cases sensor_data fixtures/pyplumio/sensor_data.json sensor
+cases program_version fixtures/pyplumio/program_version.json version
+cases regdata_schema fixtures/pyplumio/regulator_data_schema.json regdata_schema
+cases regdata fixtures/pyplumio/regulator_data.json regdata fixtures/pyplumio/regulator_data_schema.json

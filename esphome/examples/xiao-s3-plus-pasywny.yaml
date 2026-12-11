@@ -1,0 +1,135 @@
+# MRB-Heat: wsad pasywny dla Seeed XIAO ESP32-S3 (także Plus) + RS485 Breakout Board for XIAO (V1.2).
+# Tylko odczyt: nic nie jest nadawane na magistralę Plum ecoMAX.
+#
+#   cp esphome/examples/secrets.example.yaml esphome/examples/secrets.yaml   # i uzupełnij
+#   esphome run esphome/examples/xiao-s3-plus-pasywny.yaml
+#
+# Komponent jest w repo, więc external_components wskazuje ścieżkę lokalną (względem tego pliku).
+# Wymaga repo w całości: dekoder to lib/plumframe (komponent kopiuje go do katalogu builda).
+
+esphome:
+  name: mrb-heat
+  friendly_name: MRB-Heat (pasywny)
+
+esp32:
+  board: seeed_xiao_esp32s3   # wariant Plus nie ma osobnej definicji w ESPHome
+  flash_size: 8MB             # XIAO ESP32-S3 ma 8 MB, Plus 16 MB; wsad zajmuje ok. 1 MB, 8MB działa na obu
+  framework:
+    type: esp-idf
+
+# XIAO ESP32-S3 i S3 Plus mają 8 MB PSRAM typu OCTAL (ESP32-S3R8). Źródło: karta płytki na espboards.dev
+# (psram: mode: octal, speed: 80MHz; w PlatformIO memory_type = qio_opi) oraz Arduino-esp32
+# (wariant XIAO_ESP32S3_PLUS, PSRAM "OPI"). Tryb octal wymusza przy 80 MHz i zajmuje GPIO33-37.
+psram:
+  mode: octal
+  speed: 80MHz
+
+logger:
+  level: INFO
+
+wifi:
+  ssid: !secret wifi_ssid
+  password: !secret wifi_password
+  ap:
+    ssid: "mrb-heat"
+    password: !secret ap_password
+
+# Strona do podania danych Wi-Fi w sieci zapasowej (http://192.168.4.1).
+captive_portal:
+
+api:
+  encryption:
+    key: !secret api_key
+
+ota:
+  - platform: esphome
+    password: !secret ota_password
+
+# Panel ESPHome (port 80). Zrzut ramek ma osobny, prosty serwer (dump_port niżej).
+web_server:
+  port: 80
+  auth:
+    username: !secret web_user
+    password: !secret web_password
+
+external_components:
+  - source:
+      type: local
+      path: ../components
+    components: [plum_listener]
+
+uart:
+  id: bus
+  # D4 = GPIO5 (TX nakładki), D5 = GPIO6 (RX nakładki).
+  # tx_pin jest podany, choć wsad niczego nie nadaje. UART trzyma go w stanie spoczynku (wysokim),
+  # więc nakładka nie dostaje przypadkowych impulsów z niepodłączonego pinu.
+  tx_pin: GPIO5
+  rx_pin: GPIO6
+  baud_rate: 115200
+  data_bits: 8
+  parity: NONE
+  stop_bits: 1
+  rx_buffer_size: 4096
+
+plum_listener:
+  id: ecomax
+  uart_id: bus
+  de_pin: GPIO3              # D2 = DE nakładki; wymuszone LOW (odbiór) na początku setup()
+  dump_buffer_size: 1MB      # bufor kołowy zrzutu w PSRAM
+  dump_fallback_size: 16kB   # gdy PSRAM niedostępny: mały bufor w RAM
+  dump_port: 8080            # http://<adres>:8080/plum/ ; 0 = wyłącz
+  data_timeout: 60s          # brak świeżych ramek dłużej = encje niedostępne (NaN)
+  publish_min_interval: 5s   # zmiana wartości: nie częściej niż co 5 s
+  publish_max_interval: 60s  # bez zmiany: odśwież co 60 s
+
+sensor:
+  - platform: plum_listener
+    plum_listener_id: ecomax
+    heating_temp: {name: "Kocioł temperatura"}
+    feeder_temp: {name: "Podajnik temperatura"}
+    exhaust_temp: {name: "Spaliny temperatura"}
+    outside_temp: {name: "Zewnętrzna temperatura"}
+    water_heater_temp: {name: "CWU temperatura"}
+    return_temp: {name: "Powrót temperatura"}
+    fan_power: {name: "Wentylator moc"}
+    fuel_level: {name: "Poziom paliwa"}
+    boiler_load: {name: "Obciążenie kotła"}
+    boiler_power: {name: "Moc kotła"}
+    fuel_consumption: {name: "Zużycie paliwa"}
+    heating_target: {name: "Kocioł temperatura zadana"}
+    water_heater_target: {name: "CWU temperatura zadana"}
+    lambda_level: {name: "Lambda poziom"}
+    # diagnostyka
+    frames_ok: {name: "Ramki poprawne"}
+    errors_crc: {name: "Błędy CRC"}
+    errors_end: {name: "Błędy końca ramki"}
+    errors_len: {name: "Błędy długości"}
+    errors_junk: {name: "Serie śmieci"}
+    frame_age: {name: "Wiek ostatniej ramki"}
+    dump_used: {name: "Zajętość zrzutu"}
+    schema_entries: {name: "Wpisy schematu RegulatorData"}
+    # wartości z RegulatorData po param_id; numery zależą od modelu regulatora
+    regdata:
+      - param_id: 1024
+        name: "RegulatorData 1024"
+        unit_of_measurement: "°C"
+        device_class: temperature
+
+text_sensor:
+  - platform: plum_listener
+    plum_listener_id: ecomax
+    state: {name: "Stan kotła"}
+    program_version: {name: "Wersja programu"}
+    module_a_version: {name: "Wersja modułu A"}
+    panel_version: {name: "Wersja panelu"}
+    schema_status: {name: "Status schematu RegulatorData"}
+
+binary_sensor:
+  - platform: plum_listener
+    plum_listener_id: ecomax
+    data_fresh: {name: "Dane aktualne"}
+    fan: {name: "Wentylator"}
+    feeder: {name: "Podajnik"}
+    heating_pump: {name: "Pompa CO"}
+    water_heater_pump: {name: "Pompa CWU"}
+    alarm: {name: "Alarm"}

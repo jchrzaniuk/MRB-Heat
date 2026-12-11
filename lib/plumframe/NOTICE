@@ -1,0 +1,28 @@
+NOTICE (plumframe)
+
+Biblioteka plumframe jest na licencji MIT (patrz LICENSE),
+Copyright (c) 2026 Jakub Chrzaniuk.
+
+Format ramek, nazwy typów ramek (src/frame_types.cpp), układ pól dekoderów
+ProgramVersion i SensorData oraz nazwy pól (klucze ATTR_*) zostały
+przeniesione z projektu PyPlumIO (https://github.com/denpamusic/PyPlumIO),
+wersja 0.7.11, udostępnionego na licencji MIT:
+
+  MIT License
+  Copyright (c) 2022 Denis Paavilainen (@denpamusic)
+
+Kod C++ jest napisany od nowa (to nie jest kopia kodu Pythona), ale
+odtwarza jego zachowanie, w tym tablicę stanów dodatkowych urządzenia
+(const.py, EXTRA_DEVICE_STATES) i limity rozmiaru ramki (stream.py).
+
+Pliki w tests/fixtures/pyplumio/ są kopiami bez zmian treści z katalogu
+tests/testdata/ repozytorium PyPlumIO (MIT, jak wyżej):
+
+  tests/fixtures/pyplumio/sensor_data.json   <- tests/testdata/messages/sensor_data.json
+  tests/fixtures/pyplumio/program_version.json <- tests/testdata/responses/program_version.json
+
+Pliki tests/fixtures/emulator/*.bin to przechwycenia ruchu z emulatora
+ecoMAX (tools/plum_sim.py z repozytorium MRB-Heat), własne.
+
+Wyrocznia testów (tools/plumframe_oracle.py) uruchamia PyPlumIO 0.7.11 jako
+zewnętrzne narzędzie, nie jest dołączana do biblioteki.

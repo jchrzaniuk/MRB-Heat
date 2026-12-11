@@ -1,0 +1,57 @@
+NOTICE
+
+Ten katalog zawiera pliki pochodzące z projektu PyPlumIO
+(https://github.com/denpamusic/PyPlumIO), udostępnionego na licencji MIT.
+
+Pochodzenie plików (katalog tools/testdata/ powstał przez kopię plików
+z tests/testdata/ repozytorium PyPlumIO, bez zmian treści, ta sama struktura
+podkatalogów):
+
+  tools/testdata/messages/regulator_data.json
+  tools/testdata/messages/sensor_data.json
+  tools/testdata/parameters/ecomax_350p2_zf.json
+  tools/testdata/responses/alerts.json
+  tools/testdata/responses/device_available.json
+  tools/testdata/responses/ecomax_parameters.json
+  tools/testdata/responses/ecomax_service_parameters.json
+  tools/testdata/responses/mixer_parameters.json
+  tools/testdata/responses/password.json
+  tools/testdata/responses/program_version.json
+  tools/testdata/responses/regulator_data_schema.json
+  tools/testdata/responses/schedules.json
+  tools/testdata/responses/thermostat_parameters.json
+  tools/testdata/responses/uid.json
+  tools/testdata/requests/set_ecomax_parameter.json
+  tools/testdata/requests/set_ecomax_service_parameter.json
+  tools/testdata/requests/set_mixer_parameter.json
+  tools/testdata/requests/set_thermostat_parameter.json
+
+Kodu z pakietu pyplumio nie skopiowano. tools/plum_sim.py implementuje
+ramkowanie i sumę kontrolną niezależnie, na podstawie dokumentacji protokołu
+(https://pyplumio.denpa.pro/protocol.html); test integracyjny używa
+zainstalowanego pakietu pyplumio jako klienta.
+
+─────────────────────────────────────────────────────────────────────────────
+Licencja PyPlumIO:
+
+MIT License
+
+Copyright (c) 2022 Denis Paavilainen (@denpamusic)
+
+Permission is hereby granted, free of charge, to any person obtaining a copy
+of this software and associated documentation files (the "Software"), to deal
+in the Software without restriction, including without limitation the rights
+to use, copy, modify, merge, publish, distribute, sublicense, and/or sell
+copies of the Software, and to permit persons to whom the Software is
+furnished to do so, subject to the following conditions:
+
+The above copyright notice and this permission notice shall be included in all
+copies or substantial portions of the Software.
+
+THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR
+IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,
+FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE
+AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER
+LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
+OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
+SOFTWARE.
