@@ -1,9 +1,14 @@
-// plum_listener: logika niezależna od ESPHome (tryb pasywny, tylko odczyt).
+// plum_listener: logika niezależna od ESPHome (domyślnie pasywna, w każdym trybie tylko odczyt).
 //
 // Karmienie parsera bajtami, rozdział ramek wg typu na dekodery z lib/plumframe,
 // stan modelu, statystyki, zrzut ramek do bufora kołowego i obsługa schematu
-// RegulatorData (w tym jego surowy payload do trwałego zapisu). Zero nagłówków
-// ESPHome, zero ścieżki zapisu na magistralę: klasa tylko przyjmuje bajty.
+// RegulatorData (w tym jego surowy payload do trwałego zapisu). Zero nagłówków ESPHome.
+//
+// Domyślnie klasa tylko przyjmuje bajty i niczego nie produkuje do nadania. Po
+// enable_polling() take_tx() oddaje ramki do nadania wyłącznie z plumframe::ReadOnlyClient,
+// czyli typów 25, 85, 176, 192 (odpytywanie tylko do odczytu, żadnego sterowania). Core nie
+// ma API przyjmującego dowolną ramkę do nadania. Nadane ramki trafiają do zrzutu jako
+// linie komentarza `#TX <t_ms> <hex>`.
 //
 // Wątki: klasa nie ma blokad. Wywołujący (warstwa ESPHome) serializuje feed(),
 // get_*() i dump_*() (wątek pętli głównej vs wątek serwera HTTP).
@@ -19,6 +24,7 @@
 #include "plumframe/frame.h"
 #include "plumframe/frame_types.h"
 #include "plumframe/program_version.h"
+#include "plumframe/read_only_client.h"
 #include "plumframe/regulator_data.h"
 #include "plumframe/regulator_data_schema.h"
 #include "plumframe/sensor_data.h"
@@ -139,6 +145,18 @@ class Core {
   // Karmi parser surowymi bajtami z UART-a. now_ms = millis().
   void feed(const uint8_t* data, size_t len, uint32_t now_ms);
 
+  // --- odpytywanie tylko do odczytu (domyślnie wyłączone) -------------------
+  // Włącza klienta ecoNET: okno nasłuchu listen_ms od now_ms, potem tylko ramki 25/85/176/192.
+  void enable_polling(uint32_t now_ms, uint32_t listen_ms);
+  bool polling_enabled() const { return poll_.enabled(); }
+  plumframe::PollState polling_state() const { return poll_.state(); }
+  // "passive" | "listening" | "active" | "blocked_econet".
+  const char* polling_state_text() const { return plumframe::poll_state_name(poll_.state()); }
+  const plumframe::ReadOnlyClient& polling() const { return poll_; }
+  // Ramka do nadania (0 = nic). Najwyżej jedna naraz; wywołujący nadaje ją od razu.
+  // Zapisuje linię #TX do zrzutu. Pojemność out >= plumframe::kPollMaxTxFrame.
+  size_t take_tx(uint8_t* out, size_t cap, uint32_t now_ms);
+
   // --- odczyt modelu -------------------------------------------------------
   // Czas bez SensorData/RegulatorData dłuższy niż timeout = dane niedostępne. 0 = bez limitu.
   void set_stale_timeout_ms(uint32_t ms) { stale_ms_ = ms; }
@@ -187,11 +205,14 @@ class Core {
   void on_event(const plumframe::Event& ev);
   void on_frame(const plumframe::Frame& f, uint32_t t_ms);
   void dump_store(const plumframe::Event& ev);
+  void dump_store_tx(uint32_t t_ms, const uint8_t* raw, size_t n);
+  void dump_put(uint32_t t_ms, uint8_t status, const uint8_t* raw, size_t n);
   void ring_read(uint64_t abs, uint8_t* out, size_t n) const;
   void ring_write(uint64_t abs, const uint8_t* in, size_t n);
   bool fresh(uint32_t then_ms, uint32_t now_ms) const { return stale_ms_ == 0 || now_ms - then_ms <= stale_ms_; }
 
   plumframe::Parser parser_;
+  plumframe::ReadOnlyClient poll_;
 
   // model
   plumframe::SensorData sensor_;

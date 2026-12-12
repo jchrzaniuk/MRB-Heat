@@ -21,6 +21,8 @@ _schema = {
     # nazwy stanów jak DeviceState w PyPlumIO: off, stabilization, kindling, working, ...
     cv.Optional("state"): text_sensor.text_sensor_schema(),
     cv.Optional("program_version"): text_sensor.text_sensor_schema(**_diag),
+    # Tryb odpytywania: passive | listening | active | blocked_econet.
+    cv.Optional("polling_state"): text_sensor.text_sensor_schema(**_diag),
     cv.Optional("schema_status"): text_sensor.text_sensor_schema(**_diag),
 }
 for _m in MODULES:
@@ -40,5 +42,6 @@ async def to_code(config):
     await add("state", "State")
     await add("program_version", "ProgramVersion")
     await add("schema_status", "SchemaStatus")
+    await add("polling_state", "PollingState")
     for i, m in enumerate(MODULES):
         await add(f"{m}_version", "Module", i)

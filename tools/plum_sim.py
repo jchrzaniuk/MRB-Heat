@@ -11,7 +11,10 @@ bez prawdziwego kotła:
 Opcje: --baud 115200 (8N1 na stałe), --interval 1.0 (okres RegulatorData/
 SensorData w s), --poll-interval 5.0 (okres CheckDevice/ProgramVersion),
 --bad-crc-rate 0..1 (psuje CRC wysyłanych ramek), --drop-rate 0..1 (losowo
-nie odpowiada na żądanie klienta), --seed, --testdata KATALOG.
+nie odpowiada na żądanie klienta), --seed, --testdata KATALOG,
+--require-start-master (bez StartMaster (25) od klienta emulator nie pyta 0x56
+i nie wysyła SensorData, a żądania klienta ignoruje; tak może działać prawdziwy
+ecoMAX, patrz R1 „Luka”; StopMaster (24) cofa stan).
 
 Przez TCP klient PyPlumIO łączy się tak:
 `pyplumio.serial_for_url("socket://127.0.0.1:8899")`. Przez RS-485: A-A, B-B,
@@ -305,12 +308,16 @@ class PlumEcomax:
 
     def __init__(self, payloads: dict[str, bytes] | None = None, interval: float = 1.0,
                  poll_interval: float = 5.0, bad_crc_rate: float = 0.0,
-                 drop_rate: float = 0.0, seed: int | None = None, log=None):
+                 drop_rate: float = 0.0, seed: int | None = None, log=None,
+                 require_start_master: bool = False):
         self.payloads = dict(payloads if payloads is not None else load_payloads())
         self.interval = interval
         self.poll_interval = poll_interval
         self.bad_crc_rate = bad_crc_rate
         self.drop_rate = drop_rate
+        self.require_start_master = require_start_master
+        self.master_started = False         # klient wysłał StartMaster (ważne przy require_start_master)
+        self.received: list[Frame] = []     # każda poprawna ramka odebrana od klienta
         self.rng = random.Random(seed)
         self.log = log                      # log(direction, data, note) albo None
         self.parser = FrameParser()
@@ -335,6 +342,7 @@ class PlumEcomax:
         self.parser.reset()
         self.client = None
         self.started = False
+        self.master_started = False
 
     def _note(self, direction: str, data: bytes, note: str = ""):
         if self.log:
@@ -367,13 +375,17 @@ class PlumEcomax:
         if now >= self._next_cycle:
             self._next_cycle = now + self.interval
             out.append(self._emit(ADDR_ALL, MSG_REGULATOR_DATA, self.regulator_data()))
-            if self.client is not None:
+            if self.client is not None and self._master_ok():
                 out.append(self._emit(self.client, MSG_SENSOR_DATA, self.sensor_data()))
         if now >= self._next_poll:
             self._next_poll = now + self.poll_interval
-            out.append(self._emit(ADDR_ECONET, REQ_PROGRAM_VERSION))
-            out.append(self._emit(ADDR_ECONET, REQ_CHECK_DEVICE))
+            if self._master_ok():
+                out.append(self._emit(ADDR_ECONET, REQ_PROGRAM_VERSION))
+                out.append(self._emit(ADDR_ECONET, REQ_CHECK_DEVICE))
         return out
+
+    def _master_ok(self) -> bool:
+        return self.master_started or not self.require_start_master
 
     # -- ramki odbierane ----------------------------------------------------
 
@@ -382,6 +394,7 @@ class PlumEcomax:
         out: list[bytes] = []
         for item in self.parser.feed(data, now):
             if isinstance(item, Frame):
+                self.received.append(item)
                 self._note("RX", build_frame(item.recipient, item.sender, item.frame_type,
                                              item.payload, item.sender_type, item.version),
                            item.name)
@@ -397,6 +410,13 @@ class PlumEcomax:
         if f.sender == ADDR_ECONET or self.client is None:
             self.client = f.sender
         t = f.frame_type
+        if t == REQ_START_MASTER:
+            self.master_started = True
+        elif t == REQ_STOP_MASTER:
+            self.master_started = False
+        elif not self._master_ok():
+            self._note("--", b"", f"ignoruję {f.name}: brak StartMaster")
+            return []
         if t in (RESP_DEVICE_AVAILABLE, RESP_PROGRAM_VERSION):
             self.client_replies.append(f)   # odpowiedź klienta na nasz poll
             return []
@@ -554,12 +574,15 @@ def main(argv=None) -> int:
     ap.add_argument("--seed", type=int)
     ap.add_argument("--idle-ms", type=float, default=0.0,
                     help="nadawaj dopiero po tylu ms ciszy na linii (0 = od razu)")
+    ap.add_argument("--require-start-master", action="store_true",
+                    help="bez StartMaster od klienta: brak pytań do 0x56 i brak SensorData")
     ap.add_argument("--testdata", type=Path, default=TESTDATA)
     a = ap.parse_args(argv)
     if bool(a.port) == bool(a.tcp):
         ap.error("podaj dokładnie jedno z --port, --tcp")
     emu = PlumEcomax(load_payloads(a.testdata), a.interval, a.poll_interval,
-                     a.bad_crc_rate, a.drop_rate, a.seed)
+                     a.bad_crc_rate, a.drop_rate, a.seed,
+                     require_start_master=a.require_start_master)
     log = _make_log(a.log)
     try:
         if a.tcp:

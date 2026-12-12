@@ -30,3 +30,19 @@ target_include_directories(test_core PRIVATE "${PLUMFRAME_DIR}/tests" "${PLUMFRA
 target_compile_options(test_core PRIVATE ${PLUM_FLAGS})
 target_compile_definitions(test_core PRIVATE PLUMFRAME_TESTS_DIR="${PLUMFRAME_DIR}/tests")
 add_test(NAME plum_core COMMAND test_core)
+
+# Harness TCP: plum_core + klient odpytywania, połączone z tools/plum_sim.py (koniec do końca).
+# Test pomija się, gdy nie ma POSIX-owych gniazd (Windows) albo python3.
+if(UNIX)
+  find_program(PLUM_PYTHON3 python3)
+  if(PLUM_PYTHON3)
+    add_executable(poll_harness poll_harness.cpp)
+    target_link_libraries(poll_harness PRIVATE plum_core)
+    target_compile_options(poll_harness PRIVATE ${PLUM_FLAGS})
+    add_test(NAME poll_e2e_emulator
+             COMMAND "${PLUM_PYTHON3}" -I "${CMAKE_CURRENT_SOURCE_DIR}/../../../../tools/test_poll_e2e.py")
+    set_tests_properties(poll_e2e_emulator PROPERTIES
+      ENVIRONMENT "PLUM_POLL_HARNESS=$<TARGET_FILE:poll_harness>"
+      TIMEOUT 120)
+  endif()
+endif()

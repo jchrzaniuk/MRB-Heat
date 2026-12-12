@@ -30,7 +30,8 @@ add_library(plumframe STATIC
   src/program_version.cpp
   src/sensor_data.cpp
   src/regulator_data_schema.cpp
-  src/regulator_data.cpp)
+  src/regulator_data.cpp
+  src/read_only_client.cpp)
 target_include_directories(plumframe PUBLIC include)
 target_compile_options(plumframe PRIVATE ${PLUMFRAME_FLAGS})
 if(PLUMFRAME_SANITIZE)
@@ -53,7 +54,11 @@ if(PLUMFRAME_BUILD_TESTS)
   plumframe_exe(test_fuzz tests/test_fuzz.cpp)
   target_include_directories(test_fuzz PRIVATE tests tools)
 
+  plumframe_exe(test_poll tests/test_poll.cpp)
+  target_include_directories(test_poll PRIVATE tests tools)
+
   add_test(NAME unit COMMAND test_unit)
+  add_test(NAME poll COMMAND test_poll)
   add_test(NAME fuzz COMMAND test_fuzz)
 
   # Przypadki wyroczni z tests/fixtures/cases.txt (te same co czyta tools/plumframe_oracle.py):

@@ -6,7 +6,7 @@ Opis urządzenia, podłączenie i zdjęcia: [meterradiobridge.pl/heat](https://m
 
 ## Co robi
 
-Płytka podłącza się do magistrali RS-485 regulatora, tej samej, z której korzystają panel ecoSTER i moduł ecoNET300. Odbiera ramki, które regulator wysyła do modułu ecoNET300, i zamienia je na encje w Home Assistant:
+Płytka podłącza się do magistrali RS-485 regulatora, tej samej, z której korzystają panel ecoSTER i moduł ecoNET300. Odbiera ramki, które regulator wysyła do modułu ecoNET300, i zamienia je na encje w Home Assistant. Jeśli ecoNET300 nie masz, wsad może sam poprosić regulator o te dane (tryb odpytywania, tylko do odczytu):
 
 - temperatury: kocioł, podajnik, spaliny, CWU, powrót, temperatura zewnętrzna i pozostałe czujniki regulatora;
 - stan kotła: rozpalanie, praca, nadzór, wygaszanie, alarm;
@@ -15,17 +15,17 @@ Płytka podłącza się do magistrali RS-485 regulatora, tej samej, z której ko
 - temperatury zadane kotła i CWU;
 - wersje oprogramowania regulatora i modułów.
 
-Wsad tylko słucha. Nic nie wysyła na magistralę, więc nie zmienia ustawień regulatora i nie przeszkadza modułowi ecoNET300.
+Domyślnie wsad tylko słucha. Nic nie wysyła na magistralę, więc nie zmienia ustawień regulatora i nie przeszkadza modułowi ecoNET300. Jedyny wyjątek to opcjonalny tryb odpytywania, opisany niżej.
 
 ## MRB-Heat czy integracja Plum ecoMAX
 
-Jeśli nie masz modułu ecoNET300 albo chcesz zmieniać ustawienia kotła z Home Assistant, użyj integracji [Plum ecoMAX](https://github.com/denpamusic/homeassistant-plum-ecomax). Integracja sama odpytuje regulator i obsługuje więcej modeli. Potrzebuje adaptera RS-485 (USB albo sieciowego) i nie jest przewidziana do pracy razem z modułem ecoNET300.
+Jeśli chcesz zmieniać ustawienia kotła z Home Assistant, użyj integracji [Plum ecoMAX](https://github.com/denpamusic/homeassistant-plum-ecomax). Integracja sama odpytuje regulator i obsługuje więcej modeli. Potrzebuje adaptera RS-485 (USB albo sieciowego) i nie jest przewidziana do pracy razem z modułem ecoNET300.
 
-MRB-Heat jest dla instalacji, w których pracuje moduł ecoNET300. Dane trafiają do Home Assistant, a ecoNET300 działa tak jak wcześniej.
+MRB-Heat tylko odczytuje dane. Z modułem ecoNET300 słucha i nie przeszkadza mu, ecoNET300 działa tak jak wcześniej. Bez modułu włączasz tryb odpytywania, który wysyła wyłącznie ramki potrzebne do odczytu.
 
 ## Co jest potrzebne
 
-- Regulator Plum ecoMAX z podłączonym i działającym modułem ecoNET300. Bez niego regulator nie wysyła na magistralę większości danych, które odczytuje wsad.
+- Regulator Plum ecoMAX. Z modułem ecoNET300 wystarczy sam nasłuch, bez modułu potrzebny jest tryb odpytywania (`polling: true`).
 - Seeed Studio [XIAO ESP32-S3](https://www.seeedstudio.com/XIAO-ESP32S3-p-5627.html) albo [XIAO ESP32-S3 Plus](https://www.seeedstudio.com/Seeed-Studio-XIAO-ESP32S3-Plus-p-6361.html). Obie mają 8 MB PSRAM i te same piny.
 - [RS485 Breakout Board for XIAO](https://www.seeedstudio.com/RS485-Breakout-Board-for-XIAO-p-6306.html) w wersji V1.2. Nakładka sama przełącza kierunek transmisji i zasila płytkę z 12 V.
 - Przewód czterożyłowy do gniazda panelu ecoSTER albo do listwy D+/D− regulatora.
@@ -140,6 +140,16 @@ Jeśli wolisz MQTT, wgraj `esphome/examples/xiao-s3-mqtt.yaml` zamiast `xiao-s3-
 3. W Home Assistant musi działać integracja MQTT połączona z tym samym brokerem.
 
 Stany trafiają do tematów `mrb-heat/…`, a opisy encji do `homeassistant/…`.
+
+## Tryb odpytywania (opcjonalny, tylko do odczytu)
+
+Bez modułu ecoNET300 regulator nie wysyła na magistralę pełnych danych (temperatur, stanu, wyjść), tylko wartości z własnego schematu. Wtedy możesz włączyć opcję `polling: true` (w pliku YAML jest zakomentowana). Wsad zgłasza się wtedy regulatorowi jak moduł ecoNET i prosi o dane.
+
+- Nadaje wyłącznie cztery typy ramek: 25 (start), 85 (prośba o schemat), 176 i 192 (odpowiedzi na pytania regulatora o urządzenie i wersję programu). Żadnych ustawień, żadnego sterowania kotłem. Zapisu parametrów kodem nie da się wywołać.
+- Po starcie przez 60 s (`listen_before_polling`) tylko słucha. Jeśli zobaczy na magistrali ramki prawdziwego ecoNET300, nie nadaje nic aż do restartu. Stan widać w encji `polling_state` (`listening`, `active`, `blocked_econet`) i na stronie `/plum/`.
+- Odpowiada tylko na pytania regulatora skierowane do ecoNET, a własne ramki (25, 85) wysyła w ciszy na magistrali, rzadko i z limitem powtórzeń. Własne ramki trafiają do pliku podglądu jako linie `#TX`.
+- Wymaga pinu `de_pin` i `tx_pin` w UART.
+- **Niesprawdzone na prawdziwym kotle ani na płytce:** przełączanie kierunku DE przy nadawaniu, echo nakładki Seeed i zachowanie prawdziwego regulatora ecoMAX zbadano tylko na emulatorze. Nie włączaj, gdy działa ecoNET300.
 
 ## Co zobaczysz w Home Assistant
 

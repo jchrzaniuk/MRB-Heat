@@ -1,6 +1,6 @@
 # plumframe
 
-Dekoder ramek magistrali Plum ecoMAX (RS-485, 115200 8N1) w C++17. Biblioteka nie zależy od ESPHome, Arduino ani STL, nie używa sterty ani wyjątków. Tylko odczytuje dane.
+Dekoder ramek magistrali Plum ecoMAX (RS-485, 115200 8N1) w C++17. Biblioteka nie zależy od ESPHome, Arduino ani STL, nie używa sterty ani wyjątków. Dekoder tylko odczytuje dane. Osobny moduł `read_only_client` (opcjonalny) decyduje, co wolno nadać w trybie odpytywania: tylko ramki 25, 85, 176, 192 (patrz niżej).
 
 Rozpoznaje ramki i dekoduje:
 
@@ -58,6 +58,10 @@ Po błędzie parser szuka początku następnej ramki, więc pojedyncze uszkodzen
 
 Gdy ramka jest urwana, dekodery zwracają odczytane pola i ustawiają `complete = false`. Za krótkie dane nie powodują błędu.
 
+## Klient odpytywania (tylko do odczytu)
+
+`read_only_client.h` to czysta logika (bez sterty i wyjątków): dostaje zdarzenia parsera i czas, a oddaje najwyżej jedną ramkę do nadania. Wszystkie ramki powstają w jednej funkcji, która odrzuca typy spoza listy `kPollAllowedTypes` = {25 StartMaster, 85 prośba o schemat, 176 DeviceAvailable, 192 ProgramVersion}; nadawca zawsze 0x56, odbiorca 0x45. Nie ma funkcji nadającej dowolny typ. Stany: `passive` (domyślny), `listening` (okno nasłuchu), `active`, `blocked_econet` (obca ramka od 0x56 albo obca 176/192 wyłącza nadawanie). Ładunki 176 i 192 porównuje test z bajtami z PyPlumIO (`tests/poll_fixture.h`, generator `tools/poll_fixture_gen.py`). Niesprawdzone na prawdziwym kotle.
+
 ## Format zrzutu
 
 Jedna linia na zdarzenie: czas w milisekundach, status i bajty w zapisie szesnastkowym.
@@ -66,7 +70,7 @@ Jedna linia na zdarzenie: czas w milisekundach, status i bajty w zapisie szesnas
     12290 crc 6811004556...
     12291 junk 0a0b0c
 
-Linie zaczynające się od `#` są komentarzami. Linia `#TRUNCATED` oznacza zrzut obcięty limitem rozmiaru. Funkcje: `dump_format_line` (zapis) i `dump_parse_line` (odczyt). Program `plumframe_dump totext PLIK` zamienia surowy strumień bajtów na zrzut, a `plumframe_dump stream --text PLIK` dekoduje zrzut do JSON.
+Linie zaczynające się od `#` są komentarzami (np. `#TX <czas> <hex>` to ramka nadana przez wsad w trybie odpytywania). Linia `#TRUNCATED` oznacza zrzut obcięty limitem rozmiaru. Funkcje: `dump_format_line` (zapis) i `dump_parse_line` (odczyt). Program `plumframe_dump totext PLIK` zamienia surowy strumień bajtów na zrzut, a `plumframe_dump stream --text PLIK` dekoduje zrzut do JSON.
 
 ## Ustawienia kompilacji
 

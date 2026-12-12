@@ -67,6 +67,7 @@ void PlumListener::setup() {
 
   this->core_ = new ::plum_listener::Core();
   this->core_->set_stale_timeout_ms(this->data_timeout_ms_);
+  if (this->polling_ && this->de_pin_ != nullptr) this->core_->enable_polling(millis(), this->listen_ms_);
 
   // 2. Bufor zrzutu: najpierw PSRAM, potem mały bufor w pamięci wewnętrznej.
   if (this->dump_size_ >= ::plum_listener::Core::kMinDumpBuffer) {
@@ -139,7 +140,12 @@ void PlumListener::start_dump_server_() {
 #endif
 
 void PlumListener::dump_config() {
-  ESP_LOGCONFIG(TAG, "Plum ecoMAX (tryb pasywny, tylko odczyt):");
+  if (this->polling_) {
+    ESP_LOGCONFIG(TAG, "Plum ecoMAX (odpytywanie tylko do odczytu jako ecoNET, okno nasluchu %u ms; ramki 25, 85, 176, 192):",
+                  static_cast<unsigned>(this->listen_ms_));
+  } else {
+    ESP_LOGCONFIG(TAG, "Plum ecoMAX (tryb pasywny, tylko odczyt):");
+  }
   LOG_PIN("  DE (wymuszone LOW): ", this->de_pin_);
   ESP_LOGCONFIG(TAG,
                 "  Bufor zrzutu: %u B (%s), zadany %u B\n"
@@ -167,7 +173,7 @@ void PlumListener::loop() {
   }
 #endif
 
-  // Odczyt UART: tylko available() i read_array(). Nic nie jest nadawane.
+  // Odczyt UART: available() i read_array(). Nadawanie tylko w transmit_() (tryb polling).
   uint8_t buf[256];
   size_t budget = 2048;
   while (budget > 0) {
@@ -182,10 +188,28 @@ void PlumListener::loop() {
     this->unlock_();
   }
 
+  if (this->polling_ && this->de_pin_ != nullptr) {
+    uint8_t tx[::plumframe::kPollMaxTxFrame];
+    this->lock_();
+    const size_t n = this->core_->take_tx(tx, sizeof tx, now);
+    this->unlock_();
+    if (n > 0) this->transmit_(tx, n);
+  }
+
   if (now - this->last_poll_ms_ >= 500) {
     this->last_poll_ms_ = now;
     this->poll_();
   }
+}
+
+// JEDYNE miejsce zapisu na UART. Dostaje wyłącznie ramkę z take_tx() (ReadOnlyClient).
+// DE wysoko -> zapis -> flush() (czeka na koniec nadawania) -> DE nisko.
+// Niezweryfikowane bez płytki: moment opadnięcia DE względem ostatniego bitu i echo nakładki.
+void PlumListener::transmit_(const uint8_t *data, size_t len) {
+  this->de_pin_->digital_write(true);
+  this->uart_->write_array(data, len);
+  this->uart_->flush();
+  this->de_pin_->digital_write(false);
 }
 
 static bool differs(bool had, double a, bool have, double b) {
@@ -235,6 +259,10 @@ void PlumListener::poll_() {
       case TextKind::SchemaStatus:
         got = true;
         v = this->core_->schema_status_text();
+        break;
+      case TextKind::PollingState:
+        got = true;
+        v = this->core_->polling_state_text();
         break;
     }
     this->unlock_();
@@ -323,7 +351,11 @@ esp_err_t PlumListener::handle_dump_(httpd_req_t *req) {
   const int hn = std::snprintf(head, sizeof head,
                                "# plum_listener (ESPHome, tryb pasywny) frames_ok=%u crc=%u end=%u len=%u junk=%u bytes_in=%llu\n"
                                "# format: t_ms status hex  (patrz lib/plumframe/README.md)\n",
-                               static_cast<unsigned>(s.frames_ok), static_cast<unsigned>(s.err_crc),
+                               this->polling_ ? (std::strcmp(this->core_->polling_state_text(), "blocked_econet") == 0
+                            ? "Odpytywanie tylko do odczytu: ZABLOKOWANE (wykryto ecoNET300 na magistrali), nic nie nadaje."
+                            : "Odpytywanie tylko do odczytu: nadaje wy&#322;&#261;cznie ramki 25, 85, 176, 192 jako ecoNET, bez sterowania.")
+                     : "Tryb pasywny: urz&#261;dzenie tylko s&#322;ucha magistrali, niczego nie nadaje.",
+      static_cast<unsigned>(s.frames_ok), static_cast<unsigned>(s.err_crc),
                                static_cast<unsigned>(s.err_end), static_cast<unsigned>(s.err_len),
                                static_cast<unsigned>(s.err_junk), static_cast<unsigned long long>(s.bytes_in));
   this->core_->dump_begin(&cur, limit);
@@ -359,7 +391,7 @@ esp_err_t PlumListener::handle_clear_(httpd_req_t *req) {
 }
 
 esp_err_t PlumListener::handle_index_(httpd_req_t *req) {
-  char page[1400];
+  char page[1800];
   this->lock_();
   const plumframe::Stats &s = this->core_->stats();
   const unsigned used = static_cast<unsigned>(this->core_->dump_used());
@@ -369,8 +401,7 @@ esp_err_t PlumListener::handle_index_(httpd_req_t *req) {
       "<!doctype html><meta charset=utf-8><meta name=viewport content=\"width=device-width,initial-scale=1\">"
       "<title>plum_listener</title><body style=\"font-family:sans-serif;max-width:40em;margin:1em auto;padding:0 1em\">"
       "<h1>plum_listener</h1>"
-      "<p>Tryb pasywny: urz&#261;dzenie tylko s&#322;ucha magistrali, niczego nie nadaje i niczego nie wysy&#322;a na zewn&#261;trz. "
-      "Oprogramowanie bez gwarancji.</p>"
+      "<p>%s Niczego nie wysy&#322;a na zewn&#261;trz. Oprogramowanie bez gwarancji.</p>"
       "<p>Ramki OK: %u &middot; b&#322;&#281;dy: crc %u, end %u, len %u, &#347;mieci %u<br>"
       "Zrzut: %u / %u B (%s)</p>"
       "<p><a href=\"/plum/dump.txt\">Pobierz zrzut (dump.txt)</a> &middot; "

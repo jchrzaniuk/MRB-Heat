@@ -536,4 +536,45 @@ TEST(smieci_i_urwane_ramki_nie_psuja_modelu) {
   CHECK_EQ(parse_dump(read_all(c, &cur, 777)).bad, 0u);
 }
 
+TEST(poll_core_domyslnie_pasywny_take_tx_zawsze_zero) {
+  Core c;
+  CHECK(!c.polling_enabled());
+  CHECK(std::strcmp(c.polling_state_text(), "passive") == 0);
+  uint8_t tx[plumframe::kPollMaxTxFrame];
+  for (uint32_t t = 0; t < 200000; t += 1000) CHECK_EQ(c.take_tx(tx, sizeof tx, t), static_cast<size_t>(0));
+}
+
+TEST(poll_core_nadana_ramka_trafia_do_zrzutu_jako_komentarz_TX) {
+  Core c;
+  std::vector<uint8_t> ring(1 << 14);
+  c.set_dump_buffer(ring.data(), ring.size());
+  c.enable_polling(0, 1000);
+  uint8_t tx[plumframe::kPollMaxTxFrame];
+  CHECK_EQ(c.take_tx(tx, sizeof tx, 500), static_cast<size_t>(0));  // okno nasłuchu
+  CHECK(std::strcmp(c.polling_state_text(), "listening") == 0);
+  const size_t n = c.take_tx(tx, sizeof tx, 1000);
+  CHECK_EQ(n, plumframe::kMinFrameSize);  // StartMaster: pusty ładunek
+  CHECK_EQ(tx[0], 0x68);
+  CHECK(std::strcmp(c.polling_state_text(), "active") == 0);
+  CHECK_EQ(c.take_tx(tx, plumframe::kPollMaxTxFrame - 1, 6000), static_cast<size_t>(0));  // za mały bufor
+  DumpCursor cur;
+  c.dump_begin(&cur, 0);
+  const std::string text = read_all(c, &cur, 64);
+  CHECK(text.find("#TX 1000 68") != std::string::npos);
+  CHECK_EQ(parse_dump(text).bad, 0u);  // czytnik zrzutu pomija linię #TX
+}
+
+TEST(poll_core_obca_ramka_0x56_blokuje_i_widac_to_w_stanie) {
+  Core c;
+  c.enable_polling(0, 1000);
+  uint8_t f[plumframe::kMinFrameSize];
+  const size_t n = plumframe::build_frame(f, sizeof f, 0x45, 0x56, 48, 5, 25, nullptr, 0);
+  CHECK_EQ(n, plumframe::kMinFrameSize);
+  c.feed(f, n, 100);
+  CHECK(c.polling_state() == plumframe::PollState::BlockedEcoNet);
+  CHECK(std::strcmp(c.polling_state_text(), "blocked_econet") == 0);
+  uint8_t tx[plumframe::kPollMaxTxFrame];
+  CHECK_EQ(c.take_tx(tx, sizeof tx, 100000), static_cast<size_t>(0));
+}
+
 int main() { return minitest::run_all(); }

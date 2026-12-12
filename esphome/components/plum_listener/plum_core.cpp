@@ -10,11 +10,39 @@ namespace plum_listener {
 namespace {
 
 constexpr size_t kRecHeader = 8;  // t_ms (4, LE), raw_len (2, LE), status (1), 0 (1)
+constexpr uint8_t kRecTx = 0xFF;  // znacznik rekordu: ramka nadana przez wsad (linia #TX)
 const char kDumpHeaderLine[] = "# plum_listener: starsze zdarzenia wyparte z bufora kolowego\n";
 
 const char* const kStateNames[] = {"off",         "stabilization", "kindling", "working",
                                    "supervision", "paused",        "standby", "burning_off",
                                    "alert",       "manual",        "unsealing", "other"};
+
+// Linia komentarza "#TX <t_ms> <hex>" (czytnik zrzutu pomija linie od '#').
+size_t format_tx_line(char* out, size_t cap, uint32_t t_ms, const uint8_t* raw, size_t n) {
+  static const char kHex[] = "0123456789abcdef";
+  char num[10];
+  size_t nd = 0;
+  uint32_t v = t_ms;
+  do {
+    num[nd++] = static_cast<char>('0' + v % 10);
+    v /= 10;
+  } while (v != 0);
+  const size_t need = 4 + nd + 1 + 2 * n + 1;  // "#TX " + liczba + ' ' + hex + '\0'
+  if (need > cap) return 0;
+  size_t o = 0;
+  out[o++] = '#';
+  out[o++] = 'T';
+  out[o++] = 'X';
+  out[o++] = ' ';
+  while (nd > 0) out[o++] = num[--nd];
+  out[o++] = ' ';
+  for (size_t i = 0; i < n; ++i) {
+    out[o++] = kHex[raw[i] >> 4];
+    out[o++] = kHex[raw[i] & 0x0F];
+  }
+  out[o] = '\0';
+  return o;
+}
 
 }  // namespace
 
@@ -54,9 +82,8 @@ void Core::ring_write(uint64_t abs, const uint8_t* in, size_t n) {
   if (first < n) std::memcpy(ring_, in + first, n - first);
 }
 
-void Core::dump_store(const plumframe::Event& ev) {
+void Core::dump_put(uint32_t t_ms, uint8_t status, const uint8_t* raw, size_t n) {
   if (ring_ == nullptr) return;
-  const size_t n = ev.raw_len;
   const size_t need = kRecHeader + n;
   if (need > ring_cap_ || n > 0xFFFF) return;
   while (ring_cap_ - dump_used() < need) {  // wypieranie najstarszych rekordów
@@ -66,14 +93,20 @@ void Core::dump_store(const plumframe::Event& ev) {
     ring_tail_ += kRecHeader + len;
     ++dump_overwritten_;
   }
-  uint8_t h[kRecHeader] = {static_cast<uint8_t>(ev.t_ms),       static_cast<uint8_t>(ev.t_ms >> 8),
-                           static_cast<uint8_t>(ev.t_ms >> 16), static_cast<uint8_t>(ev.t_ms >> 24),
-                           static_cast<uint8_t>(n),             static_cast<uint8_t>(n >> 8),
-                           static_cast<uint8_t>(ev.status),     0};
+  uint8_t h[kRecHeader] = {static_cast<uint8_t>(t_ms),       static_cast<uint8_t>(t_ms >> 8),
+                           static_cast<uint8_t>(t_ms >> 16), static_cast<uint8_t>(t_ms >> 24),
+                           static_cast<uint8_t>(n),          static_cast<uint8_t>(n >> 8),
+                           status,                           0};
   ring_write(ring_head_, h, kRecHeader);
-  if (n > 0) ring_write(ring_head_ + kRecHeader, ev.raw, n);
+  if (n > 0) ring_write(ring_head_ + kRecHeader, raw, n);
   ring_head_ += need;
 }
+
+void Core::dump_store(const plumframe::Event& ev) {
+  dump_put(ev.t_ms, static_cast<uint8_t>(ev.status), ev.raw, ev.raw_len);
+}
+
+void Core::dump_store_tx(uint32_t t_ms, const uint8_t* raw, size_t n) { dump_put(t_ms, kRecTx, raw, n); }
 
 void Core::dump_begin(DumpCursor* c, size_t limit_bytes) const {
   *c = DumpCursor();
@@ -113,8 +146,9 @@ size_t Core::dump_read(DumpCursor* c, char* out, size_t cap) {
                             (static_cast<uint32_t>(h[2]) << 16) | (static_cast<uint32_t>(h[3]) << 24);
       const size_t n = static_cast<size_t>(h[4]) | (static_cast<size_t>(h[5]) << 8);
       ring_read(c->pos + kRecHeader, rec_scratch_, n);
-      const size_t l = plumframe::dump_format_line(line_scratch_, sizeof line_scratch_, t_ms,
-                                                   static_cast<plumframe::Status>(h[6]), rec_scratch_, n);
+      const size_t l = h[6] == kRecTx ? format_tx_line(line_scratch_, sizeof line_scratch_, t_ms, rec_scratch_, n)
+                                      : plumframe::dump_format_line(line_scratch_, sizeof line_scratch_, t_ms,
+                                                                    static_cast<plumframe::Status>(h[6]), rec_scratch_, n);
       if (l == 0) {  // nie powinno się zdarzyć; pomiń rekord
         c->pos += kRecHeader + n;
         c->line_off = 0;
@@ -170,8 +204,18 @@ void Core::dump_clear_through(const DumpCursor& c) {
 
 // --- wejście -----------------------------------------------------------------
 
+void Core::enable_polling(uint32_t now_ms, uint32_t listen_ms) { poll_.start(now_ms, listen_ms); }
+
+size_t Core::take_tx(uint8_t* out, size_t cap, uint32_t now_ms) {
+  if (!poll_.enabled() || cap < plumframe::kPollMaxTxFrame) return 0;
+  const size_t n = poll_.take_tx(out, cap, now_ms);
+  if (n > 0) dump_store_tx(now_ms, out, n);
+  return n;
+}
+
 void Core::feed(const uint8_t* data, size_t len, uint32_t now_ms) {
   cur_t_ms_ = now_ms;
+  if (len > 0) poll_.on_rx_bytes(now_ms);
   parser_.feed(data, len, now_ms);
 }
 
@@ -179,6 +223,7 @@ void Core::on_event_(void* ctx, const plumframe::Event& ev) { static_cast<Core*>
 
 void Core::on_event(const plumframe::Event& ev) {
   dump_store(ev);
+  poll_.on_event(ev);
   if (ev.status != plumframe::Status::Ok) return;
   have_frame_ = true;
   last_frame_ms_ = ev.t_ms;

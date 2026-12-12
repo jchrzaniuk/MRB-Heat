@@ -61,8 +61,9 @@ external_components:
 uart:
   id: bus
   # D4 = GPIO5 (TX nakładki), D5 = GPIO6 (RX nakładki).
-  # tx_pin jest podany, choć wsad niczego nie nadaje. UART trzyma go w stanie spoczynku (wysokim),
-  # więc nakładka nie dostaje przypadkowych impulsów z niepodłączonego pinu.
+  # tx_pin jest podany, choć domyślnie wsad niczego nie nadaje (nadaje dopiero z `polling: true`
+  # niżej). UART trzyma go w stanie spoczynku (wysokim), więc nakładka nie dostaje przypadkowych
+  # impulsów z niepodłączonego pinu.
   tx_pin: GPIO5
   rx_pin: GPIO6
   baud_rate: 115200
@@ -75,6 +76,11 @@ plum_listener:
   id: ecomax
   uart_id: bus
   de_pin: GPIO3              # D2 = DE nakładki; wymuszone LOW (odbiór) na początku setup()
+  # polling: true            # odpytywanie tylko do odczytu (patrz README, sekcja „Tryb odpytywania”)
+  # listen_before_polling: 60s
+  #   Włącz tylko, gdy do regulatora NIE jest podłączony ecoNET300: wsad zgłasza się wtedy jako
+  #   ecoNET i nadaje wyłącznie ramki 25, 85, 176, 192 (odczyt, żadnego sterowania). Domyślnie
+  #   (bez tej linii) wsad nic nie nadaje. Niesprawdzone na prawdziwym kotle.
   dump_buffer_size: 1MB      # bufor kołowy zrzutu w PSRAM
   dump_fallback_size: 16kB   # gdy PSRAM niedostępny: mały bufor w RAM
   dump_port: 8080            # http://<adres>:8080/plum/ ; 0 = wyłącz

@@ -1,5 +1,7 @@
 // Cienka warstwa ESPHome nad plum_core (logika) i lib/plumframe (dekoder).
-// Pasywny: tylko czyta bajty z UART-a. Zapisu na magistralę nie ma w kodzie.
+// Domyślnie pasywny: tylko czyta bajty z UART-a i nic nie nadaje. Z `polling: true` nadaje
+// wyłącznie ramki z plumframe::ReadOnlyClient (typy 25, 85, 176, 192; odczyt, bez sterowania).
+// Ścieżka nadawania to jedno miejsce: PlumListener::transmit_() w plum_listener.cpp.
 // Licencja: MIT (c) Jakub Chrzaniuk.
 #pragma once
 
@@ -26,7 +28,7 @@
 namespace esphome {
 namespace plum_listener_hub {
 
-enum class TextKind : uint8_t { State, ProgramVersion, Module, SchemaStatus };
+enum class TextKind : uint8_t { State, ProgramVersion, Module, SchemaStatus, PollingState };
 enum class BinKind : uint8_t { Output, Pump, DataFresh };
 
 struct SensorBinding {
@@ -62,6 +64,10 @@ class PlumListener : public Component {
  public:
   void set_uart(uart::UARTComponent *uart) { this->uart_ = uart; }
   void set_de_pin(GPIOPin *pin) { this->de_pin_ = pin; }
+  void set_polling(bool on, uint32_t listen_ms) {
+    this->polling_ = on;
+    this->listen_ms_ = listen_ms;
+  }
   void set_dump_buffer_size(uint32_t n) { this->dump_size_ = n; }
   void set_dump_fallback_size(uint32_t n) { this->dump_fallback_size_ = n; }
   void set_dump_port(uint16_t port) { this->dump_port_ = port; }
@@ -100,12 +106,15 @@ class PlumListener : public Component {
   bool dump_server_tried_{false};
 #endif
   void poll_();
+  void transmit_(const uint8_t *data, size_t len);
   void persist_schema_();
   void lock_();
   void unlock_();
 
   uart::UARTComponent *uart_{nullptr};
   GPIOPin *de_pin_{nullptr};
+  bool polling_{false};
+  uint32_t listen_ms_{60000};
   uint32_t dump_size_{1024 * 1024};
   uint32_t dump_fallback_size_{16 * 1024};
   uint16_t dump_port_{8080};

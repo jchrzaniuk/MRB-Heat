@@ -127,6 +127,31 @@ class EmulatorTests(unittest.TestCase):
         types = [f.frame_type for f in self.frames(self.emu.tick(2.0))]
         self.assertEqual(types, [8, 53])
 
+    def test_require_start_master_silent_until_start_master(self):
+        emu = sim.PlumEcomax(sim.load_payloads(TESTDATA), interval=1.0, poll_interval=5.0,
+                             require_start_master=True)
+        # Przed StartMaster: tylko RegulatorData, żadnych pytań do 0x56.
+        self.assertEqual([f.frame_type for f in self.frames(emu.tick(0.0))], [8])
+        # Żądania klienta bez StartMaster są ignorowane (brak odpowiedzi, brak SensorData).
+        self.assertEqual(emu.feed(request(sim.REQ_REGDATA_SCHEMA), 0.5), [])
+        self.assertEqual(emu.requests_served, 0)
+        self.assertEqual([f.frame_type for f in self.frames(emu.tick(1.0))], [8])
+        self.assertEqual([f.frame_type for f in self.frames(emu.tick(6.0))], [8])
+        # Po StartMaster: SensorData i pytania do 0x56 wracają, żądania są obsługiwane.
+        emu.feed(request(sim.REQ_START_MASTER), 6.1)
+        self.assertEqual([f.frame_type for f in self.frames(emu.tick(7.0))], [8, 53])
+        self.assertEqual([f.frame_type for f in self.frames(emu.tick(11.0))], [8, 53, 64, 48])
+        resp = self.frames(emu.feed(request(sim.REQ_REGDATA_SCHEMA), 11.1))
+        self.assertEqual([f.frame_type for f in resp], [213])
+        self.assertEqual(emu.writes, [])
+        # StopMaster cofa stan.
+        emu.feed(request(sim.REQ_STOP_MASTER), 11.2)
+        self.assertEqual([f.frame_type for f in self.frames(emu.tick(12.0))], [8])
+
+    def test_received_lists_every_valid_client_frame(self):
+        self.emu.feed(request(sim.REQ_START_MASTER) + request(sim.REQ_REGDATA_SCHEMA), 1.0)
+        self.assertEqual([f.frame_type for f in self.emu.received], [25, 85])
+
     def test_requests_get_testdata_payloads_with_type_plus_128(self):
         data = sim.load_payloads(TESTDATA)
         cases = {57: ("uid", 185), 85: ("regdata_schema", 213), 49: ("ecomax_parameters", 177),

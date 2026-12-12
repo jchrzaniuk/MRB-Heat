@@ -1,8 +1,15 @@
-"""plum_listener: pasywny odbiornik ramek Plum ecoMAX (tylko odczyt) dla ESPHome.
+"""plum_listener: odbiornik ramek Plum ecoMAX (tylko odczyt) dla ESPHome.
 
 Hub zbiera bajty z UART-a (RS485, 115200 8N1), dekoduje ramki biblioteką
 lib/plumframe i wystawia encje (sensor / text_sensor / binary_sensor) oraz lokalny
-zrzut ramek do pobrania po HTTP. W kodzie nie ma ścieżki zapisu na magistralę.
+zrzut ramek do pobrania po HTTP.
+
+Domyślnie jest pasywny: nic nie nadaje na magistralę. Opcja `polling: true` włącza
+odpytywanie tylko do odczytu: po oknie nasłuchu wsad nadaje jako ecoNET (0x56) wyłącznie
+4 typy ramek (25 StartMaster, 85 prośba o schemat, 176 i 192 odpowiedzi na zapytania
+regulatora). Żadnego sterowania kotłem. Lista typów jest wymuszona w jednym miejscu
+(lib/plumframe/src/read_only_client.cpp), a tryb blokuje się, gdy na magistrali jest
+prawdziwy ecoNET300.
 
 Licencja: MIT (c) Jakub Chrzaniuk.
 """
@@ -25,6 +32,9 @@ MULTI_CONF = False
 
 CONF_PLUM_LISTENER_ID = "plum_listener_id"
 CONF_DE_PIN = "de_pin"
+CONF_POLLING = "polling"
+CONF_LISTEN_BEFORE_POLLING = "listen_before_polling"
+CONF_TX_PIN = "tx_pin"
 CONF_DUMP_BUFFER_SIZE = "dump_buffer_size"
 CONF_DUMP_FALLBACK_SIZE = "dump_fallback_size"
 CONF_DUMP_PORT = "dump_port"
@@ -65,6 +75,11 @@ CONFIG_SCHEMA = (
             cv.GenerateID(): cv.declare_id(PlumListener),
             # Pin DE nakładki RS485: wymuszany jako wyjście LOW (odbiór) możliwie najwcześniej.
             cv.Optional(CONF_DE_PIN): cv.All(cv.only_on_esp32, pins.gpio_output_pin_schema),
+            # Odpytywanie tylko do odczytu (domyślnie wyłączone = zero nadawania). Wymaga de_pin
+            # i tx_pin w uart. Nadaje tylko ramki 25, 85, 176, 192 jako ecoNET (0x56).
+            cv.Optional(CONF_POLLING, default=False): cv.boolean,
+            # Po starcie wsad tyle tylko słucha (nic nie nadaje), by wykryć ecoNET300.
+            cv.Optional(CONF_LISTEN_BEFORE_POLLING, default="60s"): cv.positive_time_period_milliseconds,
             cv.Optional(CONF_DUMP_BUFFER_SIZE, default="1MB"): _dump_size,
             cv.Optional(CONF_DUMP_FALLBACK_SIZE, default="16kB"): _fallback_size,
             # 0 wyłącza serwer zrzutu.
@@ -93,6 +108,11 @@ def _final_validate(config):
             f"plum_listener wymaga rx_buffer_size >= {MIN_RX_BUFFER} w uart "
             "(ecoMAX nadaje ramki do ~1 kB)"
         )
+    if config[CONF_POLLING]:
+        if CONF_DE_PIN not in config:
+            raise cv.Invalid("polling: true wymaga de_pin (sterowanie kierunkiem nakładki RS485)")
+        if CONF_TX_PIN not in uart_conf:
+            raise cv.Invalid("polling: true wymaga tx_pin w uart")
     return config
 
 
@@ -149,6 +169,7 @@ async def to_code(config):
         pin = await cg.gpio_pin_expression(config[CONF_DE_PIN])
         cg.add(var.set_de_pin(pin))
 
+    cg.add(var.set_polling(config[CONF_POLLING], config[CONF_LISTEN_BEFORE_POLLING]))
     cg.add(var.set_dump_buffer_size(config[CONF_DUMP_BUFFER_SIZE]))
     cg.add(var.set_dump_fallback_size(config[CONF_DUMP_FALLBACK_SIZE]))
     cg.add(var.set_dump_port(config[CONF_DUMP_PORT]))
