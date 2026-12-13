@@ -1,12 +1,20 @@
 # MRB-Heat
 
-Wsad ESPHome, który odczytuje dane z regulatora kotła Plum ecoMAX i przekazuje je do Home Assistant. Działa w sieci lokalnej i nie wymaga chmury.
+Wsad ESPHome, który przez RS-485 odczytuje dane ze sterowników kotłów i pomp ciepła i przekazuje je do Home Assistant. Działa w sieci lokalnej, nie wymaga chmury i niczego w sterowniku nie zmienia.
 
 Opis urządzenia, podłączenie i zdjęcia: [meterradiobridge.pl/heat](https://meterradiobridge.pl/heat).
 
-Ta sama płytka odczyta też inne urządzenia na RS-485. Gotowe konfiguracje dla kotłów ATMOS (regulator ACD 03/04) i pomp ciepła Gree Versati III oraz linki do projektów innych autorów są w [katalogu urządzeń](esphome/README.md). Poniższy opis dotyczy regulatorów Plum.
+## Obsługiwane urządzenia
 
-## Co robi
+| Urządzenie | Jak | Stan |
+|---|---|---|
+| Plum ecoMAX | nasłuch magistrali ecoNET, bez ecoNET300 odpytywanie tylko do odczytu | sprawdzone na emulatorze regulatora |
+| ATMOS z regulatorem ACD 03/04 | nasłuch magistrali ATMOSNET | sprawdzone na zapisie ramek z prawdziwej instalacji |
+| Gree Versati III (R32) | Modbus RTU przez złącze BMS, tylko odczyt | konfiguracja z dokumentacji producenta |
+
+Płytka MRB-Heat nie była jeszcze podłączona do prawdziwego kotła ani pompy. Gotowe pliki są w [`esphome/gotowe/`](esphome/gotowe/), szczegóły, zaciski i linki do projektów innych autorów (Midea, Compit) w [katalogu urządzeń](esphome/README.md). Dalsza część tego pliku opisuje regulatory Plum, najlepiej sprawdzony wariant.
+
+## Co robi (Plum)
 
 Płytka podłącza się do magistrali RS-485 regulatora, tej samej, z której korzystają panel ecoSTER i moduł ecoNET300. Odbiera ramki, które regulator wysyła do modułu ecoNET300, i zamienia je na encje w Home Assistant. Jeśli ecoNET300 nie masz, wsad może sam poprosić regulator o te dane (tryb odpytywania, tylko do odczytu):
 
