@@ -4,6 +4,8 @@ Wsad ESPHome, który odczytuje dane z regulatora kotła Plum ecoMAX i przekazuje
 
 Opis urządzenia, podłączenie i zdjęcia: [meterradiobridge.pl/heat](https://meterradiobridge.pl/heat).
 
+Ta sama płytka odczyta też inne urządzenia na RS-485. Gotowe konfiguracje dla kotłów ATMOS (regulator ACD 03/04) i pomp ciepła Gree Versati III oraz linki do projektów innych autorów są w [katalogu urządzeń](esphome/README.md). Poniższy opis dotyczy regulatorów Plum.
+
 ## Co robi
 
 Płytka podłącza się do magistrali RS-485 regulatora, tej samej, z której korzystają panel ecoSTER i moduł ecoNET300. Odbiera ramki, które regulator wysyła do modułu ecoNET300, i zamienia je na encje w Home Assistant. Jeśli ecoNET300 nie masz, wsad może sam poprosić regulator o te dane (tryb odpytywania, tylko do odczytu):
@@ -112,7 +114,7 @@ Wsad wgrasz też przez przeglądarkę:
 
 1. W dodatku ESPHome Device Builder utwórz nowe urządzenie. Kreator wygeneruje plik z Wi-Fi, API i OTA.
 2. Usuń z tego pliku blok `esp32:`. Płytkę ustawia pakiet MRB-Heat.
-3. Dopisz na końcu część „MRB-Heat” z pliku [`esphome/gotowe/plum-ecomax-xiao-s3.yaml`](esphome/gotowe/plum-ecomax-xiao-s3.yaml). Komponent i pakiety (płytka, urządzenie) dodatek pobierze z GitHuba.
+3. Dopisz na końcu część „MRB-Heat” z pliku [`esphome/gotowe/plum-ecomax-xiao-s3.yaml`](esphome/gotowe/plum-ecomax-xiao-s3.yaml) (inne urządzenia: pliki w [`esphome/gotowe/`](esphome/gotowe/)). Komponent i pakiety (płytka, urządzenie) dodatek pobierze z GitHuba.
 4. Zainstaluj wsad. Pierwsze wgranie przez USB wykonaj tak, jak podpowie dodatek.
 
 ### Po wgraniu
@@ -159,16 +161,17 @@ Strona podglądu nie ma hasła. Nie udostępniaj portu 8080 w internecie.
 
 | Katalog | Zawartość |
 |---|---|
-| `esphome/` | komponent ESPHome `plum_listener` i przykładowa konfiguracja |
+| `esphome/` | komponenty ESPHome (`plum_listener`, `atmos_listener`), pakiety płytek i urządzeń, gotowe i przykładowe konfiguracje, [katalog urządzeń](esphome/README.md) |
 | `lib/plumframe/` | dekoder ramek magistrali Plum w C++17 |
-| `tools/` | emulator regulatora ecoMAX w Pythonie |
+| `lib/atmosframe/` | dekoder ramek i telemetrii magistrali ATMOSNET w C++17 |
+| `tools/` | emulator regulatora ecoMAX, emulator Modbus RTU z mapy rejestrów, mapy rejestrów (`tools/maps/`) |
 
 ## Licencja
 
-Kod jest na licencji MIT (plik `LICENSE`). Część danych testowych pochodzi z projektu [PyPlumIO](https://github.com/denpamusic/PyPlumIO) (MIT). Szczegóły są w plikach `NOTICE` i `lib/plumframe/NOTICE`.
+Kod jest na licencji MIT (plik `LICENSE`). Część danych testowych pochodzi z projektu [PyPlumIO](https://github.com/denpamusic/PyPlumIO) (MIT), a dekoder ATMOSNET powstał na podstawie [py-atmos-serial](https://github.com/marpi82/py-atmos-serial) (MIT). Szczegóły są w plikach `NOTICE`, `lib/plumframe/NOTICE` i `lib/atmosframe/NOTICE`.
 
 Wsad zbudowany przez ESPHome zawiera kod ESPHome na licencji GPLv3, więc gotowy plik `.bin` podlega GPLv3.
 
 ## Zastrzeżenia
 
-Oprogramowanie jest udostępniane bez gwarancji. Plum i ecoMAX to znaki towarowe Plum sp. z o.o. Projekt nie jest związany z firmą Plum ani przez nią wspierany.
+Oprogramowanie jest udostępniane bez gwarancji. Plum i ecoMAX to znaki towarowe Plum sp. z o.o. ATMOS, Gree, Versati i pozostałe nazwy producentów należą do ich właścicieli i służą tylko do opisu zgodności. Projekt nie jest związany z tymi firmami ani przez nie wspierany.

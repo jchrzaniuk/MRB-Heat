@@ -14,8 +14,9 @@
 # ${gree_adres} trzeba ustawić tak jak w panelu (podstawienie w pliku głównym).
 #
 # UWAGI:
-# - Wersja 4-żyłowa złącza ma żyłę +12 V (1 = +12 V, 2 = B, 3 = A, 4 = GND). NIE łącz +12 V z płytką:
-#   Breakout V1.2 zasila się z XIAO, a +12 V z panelu zniszczy układ RS-485. Podłącz tylko A, B i masę
+# - Wersja 4-żyłowa złącza ma żyłę +12 V (1 = +12 V, 2 = B, 3 = A, 4 = GND). Nie zasilaj z niej płytki:
+#   dokumentacja nie podaje, ile prądu panel może oddać (niesprawdzone). Nigdy nie łącz +12 V z A/B.
+#   Podłącz tylko A, B i masę, a płytkę zasilaj osobno (zasilacz USB-C albo 12 V do nakładki)
 #   (GND tylko w wersji 4-żyłowej; wersja 2-żyłowa masy nie ma: wspólna masa niesprawdzona).
 # - Breakout V1.2 NIE jest izolowany galwanicznie. Przy zasilaniu płytki z innego źródła niż panel
 #   (np. USB komputera) różnica potencjałów mas może uszkodzić którąś ze stron.
