@@ -1,0 +1,76 @@
+{
+ "_opis": "Mapa odczytowa Gree Versati III (R32) przez złącze BMS przewodowego panelu. Fakty (adres, typ, skala, jednostka, znaczenie) z dokumentacji producenta „Modbus Protocol V1.5”; opisy własne. Tylko odczyt: zapisu nie mapujemy. Status: z dokumentacji, niesprawdzone na urządzeniu.",
+ "device": "Gree Versati III (R32)",
+ "source": {
+  "document": "Gree Modbus Protocol V1.5 (Versati Heat Pump Water Heater)",
+  "pdf_page_note": "pdf_page = numer fizycznej strony pliku PDF (strona 1 = okładka); tabela rejestrów: 12-18, tabela bitów: 19-23"
+ },
+ "serial": {
+  "baud": 9600,
+  "data_bits": 8,
+  "parity": "N",
+  "stop_bits": 1
+ },
+ "slave": {
+  "default": 1,
+  "forbidden": [
+   0,
+   126
+  ],
+  "note": "adres ustawia się w menu panelu przewodowego (COMMISSION > FUNCTION > Address); PDF nie podaje wartości fabrycznej, 1 to adres z rysunku topologii"
+ },
+ "ranges": {
+  "holding": [
+   0,
+   166
+  ],
+  "coil": [
+   0,
+   199
+  ]
+ },
+ "max_registers_per_read": 127,
+ "address_base": 0,
+ "type_note": "PDF opisuje temperatury jako „Unsigned Integer” z zakresem od -30 °C; ujemne wartości przyjęto jako uzupełnienie do dwóch (s16). Dla wartości >= 0 oba odczyty są identyczne.",
+ "entries": [
+  {"key": "disinfection_on", "fc": 1, "address": 23, "type": "bit", "name_pl": "Dezynfekcja włączona", "pdf_page": 19, "sim": {"value": 0}},
+  {"key": "compressor", "fc": 1, "address": 80, "type": "bit", "name_pl": "Sprężarka", "pdf_page": 20, "sim": {"value": 1}},
+  {"key": "odu_fan", "fc": 1, "address": 81, "type": "bit", "name_pl": "Wentylator jednostki zewnętrznej", "pdf_page": 20, "sim": {"value": 1}},
+  {"key": "four_way_valve", "fc": 1, "address": 83, "type": "bit", "name_pl": "Zawór 4-drogowy", "pdf_page": 20, "sim": {"value": 0}},
+  {"key": "defrosting", "fc": 1, "address": 86, "type": "bit", "name_pl": "Odszranianie", "pdf_page": 21, "sim": {"value": 0}},
+  {"key": "err_comm_idu_odu", "fc": 1, "address": 98, "type": "bit", "name_pl": "Błąd komunikacji jednostek wewnętrznej i zewnętrznej", "pdf_page": 21, "sim": {"value": 0}},
+  {"key": "prot_system_recoverable", "fc": 1, "address": 102, "type": "bit", "name_pl": "Zabezpieczenie układu (ustępujące)", "pdf_page": 21, "sim": {"value": 0}},
+  {"key": "prot_system_irrecoverable", "fc": 1, "address": 103, "type": "bit", "name_pl": "Zabezpieczenie układu (trwałe)", "pdf_page": 21, "sim": {"value": 0}},
+  {"key": "other_heat_source", "fc": 1, "address": 169, "type": "bit", "name_pl": "Dodatkowe źródło ciepła", "pdf_page": 23, "sim": {"value": 0}},
+  {"key": "flow_switch_open", "fc": 1, "address": 170, "type": "bit", "name_pl": "Czujnik przepływu wody otwarty", "pdf_page": 23, "sim": {"value": 1}},
+  {"key": "eheater_1", "fc": 1, "address": 171, "type": "bit", "name_pl": "Grzałka 1 jednostki wewnętrznej", "pdf_page": 23, "sim": {"value": 0}},
+  {"key": "eheater_2", "fc": 1, "address": 172, "type": "bit", "name_pl": "Grzałka 2 jednostki wewnętrznej", "pdf_page": 23, "sim": {"value": 0}},
+  {"key": "tank_heater", "fc": 1, "address": 173, "type": "bit", "name_pl": "Grzałka zbiornika CWU", "pdf_page": 23, "sim": {"value": 0}},
+  {"key": "water_pump", "fc": 1, "address": 175, "type": "bit", "name_pl": "Pompa obiegowa", "pdf_page": 23, "sim": {"value": 1}},
+  {"key": "prot_water_flow", "fc": 1, "address": 188, "type": "bit", "name_pl": "Zabezpieczenie przepływu wody", "pdf_page": 23, "sim": {"value": 0}},
+  {"key": "prot_idu_recoverable", "fc": 1, "address": 190, "type": "bit", "name_pl": "Zabezpieczenie jednostki wewnętrznej (ustępujące)", "pdf_page": 23, "sim": {"value": 0}},
+  {"key": "prot_idu_irrecoverable", "fc": 1, "address": 191, "type": "bit", "name_pl": "Zabezpieczenie jednostki wewnętrznej (trwałe)", "pdf_page": 23, "sim": {"value": 0}},
+  {"key": "set_mode", "fc": 3, "address": 2, "type": "u16", "scale": 1, "name_pl": "Tryb (nastawa)", "pdf_page": 12, "enum": {"1": "Grzanie", "2": "CWU", "3": "Chłodzenie + CWU", "4": "Grzanie + CWU", "5": "Chłodzenie"}, "sim": {"value": 4}},
+  {"key": "set_disinfection_temp", "fc": 3, "address": 4, "type": "u16", "scale": 1, "unit": "°C", "name_pl": "Dezynfekcja temperatura (nastawa)", "pdf_page": 12, "sim": {"value": 70}},
+  {"key": "set_wot_cool", "fc": 3, "address": 9, "type": "u16", "scale": 1, "unit": "°C", "name_pl": "Chłodzenie temperatura wody (nastawa)", "pdf_page": 12, "sim": {"value": 18}},
+  {"key": "set_wot_heat", "fc": 3, "address": 10, "type": "u16", "scale": 1, "unit": "°C", "name_pl": "Grzanie temperatura wody (nastawa)", "pdf_page": 13, "sim": {"value": 45}},
+  {"key": "set_rt_cool", "fc": 3, "address": 11, "type": "u16", "scale": 1, "unit": "°C", "name_pl": "Chłodzenie temperatura pomieszczenia (nastawa)", "pdf_page": 13, "sim": {"value": 24}},
+  {"key": "set_rt_heat", "fc": 3, "address": 12, "type": "u16", "scale": 1, "unit": "°C", "name_pl": "Grzanie temperatura pomieszczenia (nastawa)", "pdf_page": 13, "sim": {"value": 20}},
+  {"key": "set_tank", "fc": 3, "address": 13, "type": "u16", "scale": 1, "unit": "°C", "name_pl": "CWU temperatura (nastawa)", "pdf_page": 13, "sim": {"value": 50}},
+  {"key": "set_onoff", "fc": 3, "address": 42, "type": "u16", "scale": 1, "name_pl": "Włączenie (nastawa)", "pdf_page": 15, "enum": {"170": "Włączona", "85": "Wyłączona"}, "sim": {"value": 170}},
+  {"key": "set_power_limit", "fc": 3, "address": 43, "type": "u16", "scale": 0.1, "unit": "kW", "name_pl": "Limit mocy (nastawa)", "pdf_page": 15, "sim": {"value": 3.0}},
+  {"key": "unit_status", "fc": 3, "address": 117, "type": "u16", "scale": 1, "name_pl": "Stan pracy jednostki", "pdf_page": 17, "enum": {"1": "Chłodzenie", "2": "Grzanie", "6": "CWU", "8": "Wyłączona"}, "sim": {"value": 2}},
+  {"key": "t_outdoor", "fc": 3, "address": 118, "type": "s16", "scale": 1, "unit": "°C", "name_pl": "Temperatura zewnętrzna", "pdf_page": 17, "sim": {"value": -3, "drift": {"amplitude": 2, "period_s": 300}}},
+  {"key": "t_discharge", "fc": 3, "address": 119, "type": "s16", "scale": 1, "unit": "°C", "name_pl": "Temperatura tłoczenia sprężarki", "pdf_page": 17, "sim": {"value": 62, "drift": {"amplitude": 3, "period_s": 300}}},
+  {"key": "t_defrost", "fc": 3, "address": 120, "type": "s16", "scale": 1, "unit": "°C", "name_pl": "Temperatura odszraniania", "pdf_page": 17, "sim": {"value": -5, "drift": {"amplitude": 1, "period_s": 300}}},
+  {"key": "t_suction", "fc": 3, "address": 121, "type": "s16", "scale": 1, "unit": "°C", "name_pl": "Temperatura ssania", "pdf_page": 17, "sim": {"value": 4, "drift": {"amplitude": 1, "period_s": 300}}},
+  {"key": "t_water_out", "fc": 3, "address": 125, "type": "s16", "scale": 1, "unit": "°C", "name_pl": "Temperatura wody wyjściowej (zasilanie)", "pdf_page": 17, "sim": {"value": 38, "drift": {"amplitude": 2, "period_s": 300}}},
+  {"key": "t_water_in", "fc": 3, "address": 127, "type": "s16", "scale": 1, "unit": "°C", "name_pl": "Temperatura wody wejściowej (powrót)", "pdf_page": 17, "sim": {"value": 33, "drift": {"amplitude": 2, "period_s": 300}}},
+  {"key": "t_tank", "fc": 3, "address": 128, "type": "s16", "scale": 1, "unit": "°C", "name_pl": "Temperatura zbiornika CWU", "pdf_page": 17, "sim": {"value": 47, "drift": {"amplitude": 1, "period_s": 300}}},
+  {"key": "t_room_remote", "fc": 3, "address": 129, "type": "s16", "scale": 1, "unit": "°C", "name_pl": "Temperatura pomieszczenia (czujnik zdalny)", "pdf_page": 17, "sim": {"value": 21, "drift": {"amplitude": 0.5, "period_s": 300}}},
+  {"key": "thermostat_state", "fc": 3, "address": 132, "type": "u16", "scale": 1, "name_pl": "Stan termostatu", "pdf_page": 17, "enum": {"1": "Chłodzenie", "2": "Grzanie", "3": "Wył."}, "sim": {"value": 2}},
+  {"key": "disinfection_state", "fc": 3, "address": 135, "type": "u16", "scale": 1, "name_pl": "Dezynfekcja stan", "pdf_page": 18, "enum": {"0": "Wył.", "1": "W toku", "2": "Zakończona", "3": "Nieudana"}, "sim": {"value": 0}},
+  {"key": "freq_set", "fc": 3, "address": 142, "type": "u16", "scale": 1, "unit": "Hz", "name_pl": "Częstotliwość sprężarki zadana", "pdf_page": 18, "sim": {"value": 45, "drift": {"amplitude": 3, "period_s": 300}}},
+  {"key": "freq_run", "fc": 3, "address": 143, "type": "u16", "scale": 1, "unit": "Hz", "name_pl": "Częstotliwość sprężarki", "pdf_page": 18, "sim": {"value": 42, "drift": {"amplitude": 3, "period_s": 300}}}
+ ]
+}

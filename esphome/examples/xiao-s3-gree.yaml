@@ -1,0 +1,26 @@
+# MRB-Heat: pompa ciepła Gree Versati III (R32) na Seeed XIAO ESP32-S3 (także Plus)
+# + RS485 Breakout Board for XIAO (V1.2), przez złącze BMS przewodowego panelu (Modbus RTU,
+# 9600 8N1). Tylko odczyt: wsad wysyła wyłącznie żądania odczytu (FC01, FC03), nic nie zapisuje.
+# Z dokumentacji producenta, niesprawdzone na urządzeniu. Ostrzeżenia (+12 V, brak izolacji,
+# drugi master) i adres slave: nagłówek esphome/packages/devices/gree-versati.yaml.
+#
+#   cp esphome/examples/secrets.example.yaml esphome/examples/secrets.yaml   # i uzupełnij
+#   esphome run esphome/examples/xiao-s3-gree.yaml
+#
+# Adres slave z menu panelu (domyślnie 1) ustaw podstawieniem `gree_adres` niżej.
+# Plik składa się z pakietów z esphome/packages/ (płytka, część wspólna, urządzenie). To czysty
+# YAML na modbus_controller, bez komponentów własnych, więc nie ma external_components.
+# Wersja do wklejenia w ESPHome Builder w Home Assistant (wszystko z GitHuba):
+# esphome/gotowe/gree-versati-xiao-s3.yaml.
+
+substitutions:
+  gree_adres: "1"
+
+esphome:
+  name: mrb-heat-gree
+  friendly_name: MRB-Heat Gree Versati
+
+packages:
+  plytka: !include ../packages/boards/xiao-s3-rs485.yaml
+  wspolne: !include ../packages/common/base.yaml
+  urzadzenie: !include ../packages/devices/gree-versati.yaml

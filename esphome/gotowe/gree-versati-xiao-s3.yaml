@@ -1,0 +1,26 @@
+# MRB-Heat: Gree Versati III (R32) na Seeed XIAO ESP32-S3 (także Plus) + RS485 Breakout Board for
+# XIAO (V1.2), przez złącze BMS przewodowego panelu (Modbus RTU, 9600 8N1).
+# Tylko odczyt: wsad wysyła wyłącznie żądania odczytu. Z dokumentacji producenta, niesprawdzone
+# na urządzeniu. Ostrzeżenia (+12 V, brak izolacji, drugi master): nagłówek pakietu
+# esphome/packages/devices/gree-versati.yaml.
+#
+# Do ESPHome Builder w Home Assistant (bez klonowania repo):
+#   1. Dodaj nowe urządzenie w ESPHome Builder. Kreator wygeneruje plik z blokami
+#      esphome, esp32, logger, api, ota, wifi i captive_portal.
+#   2. Usuń z tego pliku blok `esp32:` (ustawia go pakiet płytki).
+#   3. Dopisz na końcu wszystko spod linii „MRB-Heat” niżej i zainstaluj.
+# Pakiety pobiera ESPHome z GitHuba; komponentów własnych nie ma (czysty modbus_controller).
+# Pełna wersja lokalna: esphome/examples/xiao-s3-gree.yaml.
+
+# ---- MRB-Heat ----
+
+substitutions:
+  gree_adres: "1"   # adres slave z menu panelu (COMMISSION > FUNCTION > Address)
+
+packages:
+  mrb_heat:
+    url: https://github.com/jchrzaniuk/MRB-Heat
+    ref: main
+    files:
+      - esphome/packages/boards/xiao-s3-rs485.yaml
+      - esphome/packages/devices/gree-versati.yaml

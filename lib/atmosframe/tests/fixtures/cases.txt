@@ -1,0 +1,14 @@
+# Przypadki dla wyroczni (tools/atmosframe_oracle.py) i dla ctest (CMakeLists.txt).
+# Tylko ASCII i bez srednikow (CMake file(STRINGS) dzieli po nich i po bajtach spoza ASCII).
+# Sciezki wzgledem lib/atmosframe/tests/. Wynik oczekiwany: expected/NAZWA.expected.json.
+#   stream  NAZWA PLIK_BIN   strumien RS-485: lista ramek i liczniki z py-atmos-serial
+#   summary NAZWA PLIK_BIN   j.w., ale tylko podsumowanie (liczby, rozklady, sha256 listy ramek).
+#                            Plik lezy poza repo, bez niego przypadek jest pomijany (bez bledu).
+#   @DROP@ = zrzut stim_session_bus_raw.bin z release atmosnet-lab-drop-20261204 projektu
+#            py-atmos-serial: CMake -DATMOSFRAME_DROP=SCIEZKA, wyrocznia: zmienna srodowiska ATMOSFRAME_DROP.
+stream synthetic fixtures/synthetic.bin
+summary drop @DROP@
+#   telemetry NAZWA PLIK_BIN          obserwacje dekodera telemetrii (pelna lista per ramka)
+#   telemetry-summary NAZWA PLIK_BIN  liczby, liczniki per klucz i sha256 obserwacji (pomijany bez pliku)
+telemetry telemetry fixtures/telemetry.bin
+telemetry-summary drop-telemetry @DROP@

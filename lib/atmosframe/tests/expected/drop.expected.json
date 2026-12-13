@@ -1,0 +1,2 @@
+{"format":"atmosframe-oracle-1","oracle":"py-atmos-serial 61c5e27",
+"by_address":{"000000":8,"000010":4490,"0308c2":4491,"05041a":4491,"0b0001":4490,"ff0806":1,"ffc0ff":13471},"by_kind":{"1":17970,"2":13472},"crc_failures":0,"discarded_bytes":167,"frames":31442,"frames_sha256":"18f0318ff60a1c581bf83206638a0b856e9c8b821c18a8bc6510916866f32ccc","truncated_tail":"eebb610308c2a455c003000113000012f90f830ffb0f00019b1401d52701b8"}

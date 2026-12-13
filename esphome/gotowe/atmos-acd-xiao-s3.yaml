@@ -1,0 +1,28 @@
+# MRB-Heat: ATMOS ACD 03/04 na Seeed XIAO ESP32-S3 (także Plus) + RS485 Breakout Board for XIAO (V1.2).
+# Tylko odczyt: nic nie jest nadawane na magistralę ATMOSNET.
+#
+# Do ESPHome Builder w Home Assistant (bez klonowania repo):
+#   1. Dodaj nowe urządzenie w ESPHome Builder. Kreator wygeneruje plik z blokami
+#      esphome, esp32, logger, api, ota, wifi i captive_portal.
+#   2. Usuń z tego pliku blok `esp32:` (ustawia go pakiet płytki).
+#   3. Dopisz na końcu wszystko spod linii „MRB-Heat” niżej i zainstaluj.
+# Pakiety i komponent pobiera ESPHome z GitHuba. Opcje urządzenia i encje:
+# esphome/components/atmos_listener/README.md. Pełna wersja lokalna: esphome/examples/.
+
+# ---- MRB-Heat ----
+
+external_components:
+  - source:
+      type: git
+      url: https://github.com/jchrzaniuk/MRB-Heat
+      ref: main
+      path: esphome/components
+    components: [atmos_listener]
+
+packages:
+  mrb_heat:
+    url: https://github.com/jchrzaniuk/MRB-Heat
+    ref: main
+    files:
+      - esphome/packages/boards/xiao-s3-rs485.yaml
+      - esphome/packages/devices/atmos-acd.yaml

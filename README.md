@@ -110,20 +110,10 @@ Wsad wgrasz też przez przeglądarkę:
 
 ### Home Assistant (ESPHome Device Builder)
 
-1. W dodatku ESPHome Device Builder utwórz nowe urządzenie.
-2. Wklej konfigurację z pliku `esphome/examples/xiao-s3-plus-pasywny.yaml`.
-3. Zamień w niej blok `external_components` na:
-
-       external_components:
-         - source:
-             type: git
-             url: https://github.com/jchrzaniuk/MRB-Heat
-             ref: main
-             path: esphome/components
-           components: [plum_listener]
-
-4. Uzupełnij wpisy `!secret` w pliku `secrets.yaml` dodatku.
-5. Zainstaluj wsad. Pierwsze wgranie przez USB wykonaj tak, jak podpowie dodatek.
+1. W dodatku ESPHome Device Builder utwórz nowe urządzenie. Kreator wygeneruje plik z Wi-Fi, API i OTA.
+2. Usuń z tego pliku blok `esp32:`. Płytkę ustawia pakiet MRB-Heat.
+3. Dopisz na końcu część „MRB-Heat” z pliku [`esphome/gotowe/plum-ecomax-xiao-s3.yaml`](esphome/gotowe/plum-ecomax-xiao-s3.yaml). Komponent i pakiety (płytka, urządzenie) dodatek pobierze z GitHuba.
+4. Zainstaluj wsad. Pierwsze wgranie przez USB wykonaj tak, jak podpowie dodatek.
 
 ### Po wgraniu
 
@@ -153,7 +143,7 @@ Bez modułu ecoNET300 regulator nie wysyła na magistralę pełnych danych (temp
 
 ## Co zobaczysz w Home Assistant
 
-Przykładowa konfiguracja tworzy najczęściej używane encje. Każdą encję włączasz osobno w pliku YAML. Pełna lista encji i opcji jest w [esphome/README.md](esphome/README.md).
+Przykładowa konfiguracja tworzy najczęściej używane encje. Każdą encję włączasz osobno w pliku YAML. Pełna lista encji i opcji jest w [esphome/components/plum_listener/README.md](esphome/components/plum_listener/README.md). Katalog obsługiwanych urządzeń i gotowe konfiguracje do ESPHome Builder: [esphome/README.md](esphome/README.md).
 
 Gdy przez minutę z magistrali nie przyjdą nowe dane, czujniki liczbowe przechodzą w stan nieznany, a encja „Dane aktualne” w stan wyłączony.
 

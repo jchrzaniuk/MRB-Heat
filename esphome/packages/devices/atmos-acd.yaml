@@ -1,0 +1,81 @@
+# Urządzenie: sterownik ATMOS ACD 03/04 (kotły ATMOS, magistrala ATMOSNET RS-485 57600 8E1), komponent atmos_listener.
+# Tylko nasłuch: nic nie jest nadawane na magistralę. Opcje i encje: esphome/components/atmos_listener/README.md.
+# Wymaga pakietu płytki (podstawienia ${rs485_tx}, ${rs485_rx}, ${rs485_de}) oraz external_components
+# z komponentem atmos_listener w pliku głównym (ścieżka lokalna albo GitHub, patrz esphome/README.md).
+# Część wartości pochodzi z ramek do i od WG1000 i ARU: bez tych urządzeń na magistrali encje mogą
+# zostać niedostępne (README komponentu). Niesprawdzone na prawdziwym sterowniku.
+
+uart:
+  id: bus
+  # tx_pin jest podany tylko po to, by UART trzymał go w stanie spoczynku (wysokim); komponent
+  # niczego nie nadaje, więc nakładka nie dostaje impulsów z niepodłączonego pinu.
+  tx_pin: ${rs485_tx}
+  rx_pin: ${rs485_rx}
+  baud_rate: 57600
+  data_bits: 8
+  parity: EVEN
+  stop_bits: 1
+  rx_buffer_size: 4096
+
+atmos_listener:
+  id: atmos
+  uart_id: bus
+  de_pin: ${rs485_de}        # wymuszone LOW (odbiór) na początku setup()
+  data_timeout: 60s          # brak nowych ramek dłużej = encje niedostępne (NaN)
+  publish_min_interval: 5s   # zmiana wartości: nie częściej niż co 5 s
+  publish_max_interval: 60s  # bez zmiany: odśwież co 60 s
+
+sensor:
+  - platform: atmos_listener
+    atmos_listener_id: atmos
+    boiler_temp: {name: "Kocioł temperatura"}
+    buffer_temp: {name: "Bufor temperatura"}
+    dhw_temp: {name: "CWU temperatura"}
+    flue_temp: {name: "Spaliny temperatura"}
+    outdoor_temp: {name: "Zewnętrzna temperatura"}
+    outdoor_temp_avg: {name: "Zewnętrzna temperatura średnia"}
+    outdoor_temp_min: {name: "Zewnętrzna temperatura min"}
+    outdoor_temp_max: {name: "Zewnętrzna temperatura max"}
+    aux_temp_1: {name: "Czujnik dodatkowy 1"}
+    aux_temp_2: {name: "Czujnik dodatkowy 2"}
+    aux_temp_3: {name: "Czujnik dodatkowy 3"}
+    aux_temp_4: {name: "Czujnik dodatkowy 4"}
+    aux_temp_5: {name: "Czujnik dodatkowy 5"}
+    circuits:
+      - channel: 1
+        flow_temp: {name: "Obieg 1 zasilanie temperatura"}
+        flow_setpoint: {name: "Obieg 1 zasilanie zadana"}
+        mixer_position: {name: "Obieg 1 mieszacz"}
+        room_temp: {name: "Obieg 1 pomieszczenie temperatura"}
+        room_humidity: {name: "Obieg 1 pomieszczenie wilgotność"}
+        room_setpoint: {name: "Obieg 1 pomieszczenie zadana"}
+        comfort_setpoint: {name: "Obieg 1 komfort zadana"}
+        reduced_setpoint: {name: "Obieg 1 obniżenie zadana"}
+      - channel: 2
+        flow_temp: {name: "Obieg 2 zasilanie temperatura"}
+        flow_setpoint: {name: "Obieg 2 zasilanie zadana"}
+        mixer_position: {name: "Obieg 2 mieszacz"}
+        room_temp: {name: "Obieg 2 pomieszczenie temperatura"}
+        room_humidity: {name: "Obieg 2 pomieszczenie wilgotność"}
+        room_setpoint: {name: "Obieg 2 pomieszczenie zadana"}
+        comfort_setpoint: {name: "Obieg 2 komfort zadana"}
+        reduced_setpoint: {name: "Obieg 2 obniżenie zadana"}
+    # diagnostyka
+    frames_ok: {name: "Ramki poprawne"}
+    errors_header_crc: {name: "Błędy CRC nagłówka"}
+    errors_payload_crc: {name: "Błędy CRC danych"}
+    errors_kind: {name: "Błędy rodzaju ramki"}
+    errors_junk: {name: "Serie śmieci"}
+    frame_age: {name: "Wiek ostatniej ramki"}
+
+binary_sensor:
+  - platform: atmos_listener
+    atmos_listener_id: atmos
+    boiler_pump: {name: "Pompa kotła"}
+    flue_fan: {name: "Wentylator spalin"}
+    data_fresh: {name: "Dane aktualne"}
+    circuits:
+      - channel: 1
+        circuit_pump: {name: "Obieg 1 pompa"}
+      - channel: 2
+        circuit_pump: {name: "Obieg 2 pompa"}

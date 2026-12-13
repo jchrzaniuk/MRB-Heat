@@ -1,0 +1,85 @@
+# Urządzenie: regulator Plum ecoMAX (magistrala ecoNET, 115200 8N1), komponent plum_listener.
+# Domyślnie tylko nasłuch: nic nie jest nadawane na magistralę. Opcje i encje: esphome/components/plum_listener/README.md.
+# Wymaga pakietu płytki (podstawienia ${rs485_tx}, ${rs485_rx}, ${rs485_de}) oraz external_components
+# z komponentem plum_listener w pliku głównym (ścieżka lokalna albo GitHub, patrz esphome/README.md).
+
+uart:
+  id: bus
+  # tx_pin jest podany, choć domyślnie wsad niczego nie nadaje (nadaje dopiero z `polling: true`
+  # niżej). UART trzyma go w stanie spoczynku (wysokim), więc nakładka nie dostaje przypadkowych
+  # impulsów z niepodłączonego pinu.
+  tx_pin: ${rs485_tx}
+  rx_pin: ${rs485_rx}
+  baud_rate: 115200
+  data_bits: 8
+  parity: NONE
+  stop_bits: 1
+  rx_buffer_size: 4096
+
+plum_listener:
+  id: ecomax
+  uart_id: bus
+  de_pin: ${rs485_de}        # wymuszone LOW (odbiór) na początku setup()
+  # polling: true            # odpytywanie tylko do odczytu (README komponentu, sekcja „Tryb odpytywania”)
+  # listen_before_polling: 60s
+  #   Włącz tylko, gdy do regulatora NIE jest podłączony ecoNET300: wsad zgłasza się wtedy jako
+  #   ecoNET i nadaje wyłącznie ramki 25, 85, 176, 192 (odczyt, żadnego sterowania). Domyślnie
+  #   (bez tej linii) wsad nic nie nadaje. Niesprawdzone na prawdziwym kotle.
+  dump_buffer_size: 1MB      # bufor kołowy zrzutu w PSRAM
+  dump_fallback_size: 16kB   # gdy PSRAM niedostępny: mały bufor w RAM
+  dump_port: 8080            # http://<adres>:8080/plum/ ; 0 = wyłącz
+  data_timeout: 60s          # brak świeżych ramek dłużej = encje niedostępne (NaN)
+  publish_min_interval: 5s   # zmiana wartości: nie częściej niż co 5 s
+  publish_max_interval: 60s  # bez zmiany: odśwież co 60 s
+
+sensor:
+  - platform: plum_listener
+    plum_listener_id: ecomax
+    heating_temp: {name: "Kocioł temperatura"}
+    feeder_temp: {name: "Podajnik temperatura"}
+    exhaust_temp: {name: "Spaliny temperatura"}
+    outside_temp: {name: "Zewnętrzna temperatura"}
+    water_heater_temp: {name: "CWU temperatura"}
+    return_temp: {name: "Powrót temperatura"}
+    fan_power: {name: "Wentylator moc"}
+    fuel_level: {name: "Poziom paliwa"}
+    boiler_load: {name: "Obciążenie kotła"}
+    boiler_power: {name: "Moc kotła"}
+    fuel_consumption: {name: "Zużycie paliwa"}
+    heating_target: {name: "Kocioł temperatura zadana"}
+    water_heater_target: {name: "CWU temperatura zadana"}
+    lambda_level: {name: "Lambda poziom"}
+    # diagnostyka
+    frames_ok: {name: "Ramki poprawne"}
+    errors_crc: {name: "Błędy CRC"}
+    errors_end: {name: "Błędy końca ramki"}
+    errors_len: {name: "Błędy długości"}
+    errors_junk: {name: "Serie śmieci"}
+    frame_age: {name: "Wiek ostatniej ramki"}
+    dump_used: {name: "Zajętość zrzutu"}
+    schema_entries: {name: "Wpisy schematu RegulatorData"}
+    # wartości z RegulatorData po param_id; numery zależą od modelu regulatora
+    regdata:
+      - param_id: 1024
+        name: "RegulatorData 1024"
+        unit_of_measurement: "°C"
+        device_class: temperature
+
+text_sensor:
+  - platform: plum_listener
+    plum_listener_id: ecomax
+    state: {name: "Stan kotła"}
+    program_version: {name: "Wersja programu"}
+    module_a_version: {name: "Wersja modułu A"}
+    panel_version: {name: "Wersja panelu"}
+    schema_status: {name: "Status schematu RegulatorData"}
+
+binary_sensor:
+  - platform: plum_listener
+    plum_listener_id: ecomax
+    data_fresh: {name: "Dane aktualne"}
+    fan: {name: "Wentylator"}
+    feeder: {name: "Podajnik"}
+    heating_pump: {name: "Pompa CO"}
+    water_heater_pump: {name: "Pompa CWU"}
+    alarm: {name: "Alarm"}

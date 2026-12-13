@@ -1,109 +1,56 @@
-# plum_listener
+# MRB-Heat dla ESPHome
 
-Komponent zewnętrzny ESPHome dla regulatorów Plum ecoMAX. Odbiera ramki z magistrali RS-485, dekoduje je biblioteką `lib/plumframe` i tworzy encje. Domyślnie nic nie wysyła na magistralę (z opcją `polling: true` nadaje tylko cztery typy ramek do odczytu, patrz niżej). W trybie pasywnym odczytuje dane, które regulator wysyła do modułu ecoNET300, więc ten moduł musi pracować na tej samej magistrali. Bez ecoNET300 potrzebny jest tryb odpytywania.
+Gotowe konfiguracje i komponenty ESPHome do lokalnego odczytu urządzeń grzewczych i wentylacyjnych na RS-485, bez chmury. Nasze komponenty domyślnie tylko czytają.
 
-Podłączenie i wgranie wsadu opisuje [README w katalogu głównym](../README.md). Gotowa konfiguracja dla XIAO ESP32-S3 (także Plus) z nakładką RS485 Breakout V1.2 jest w pliku `examples/xiao-s3-plus-pasywny.yaml`.
+## Urządzenia
 
-## Jak dołączyć komponent
+| Urządzenie | Magistrala | Sposób | Gotowa konfiguracja | Status |
+|---|---|---|---|---|
+| Plum ecoMAX (kotły m.in. Kostrzewa, Lazar, Zębiec, Kipi) | ecoNET, RS-485 115200 8N1 | nasłuch; opcjonalnie odpytywanie tylko do odczytu | [`gotowe/plum-ecomax-xiao-s3.yaml`](gotowe/plum-ecomax-xiao-s3.yaml) | sprawdzone na emulatorze, czeka na test na kotle |
+| ATMOS ACD 03/04 (kotły ATMOS) | ATMOSNET, RS-485 57600 8E1 | nasłuch | [`gotowe/atmos-acd-xiao-s3.yaml`](gotowe/atmos-acd-xiao-s3.yaml) | sprawdzone na zrzucie |
+| Pompy ciepła Gree Versati III (R32) | Modbus RTU, RS-485 9600 8N1 (złącze BMS panelu) | odpytywanie, tylko odczyt | [`gotowe/gree-versati-xiao-s3.yaml`](gotowe/gree-versati-xiao-s3.yaml) | z dokumentacji producenta |
 
-Komponent przy budowaniu kopiuje pliki z `lib/plumframe`, dlatego potrzebuje całego repozytorium. Ze źródeł lokalnych:
+Status mówi, czym konfiguracja jest sprawdzona:
 
-    external_components:
-      - source:
-          type: local
-          path: ../components
-        components: [plum_listener]
+- **działa u użytkowników**: zgłoszenia z prawdziwych urządzeń,
+- **sprawdzone na kotle**: test na prawdziwym urządzeniu,
+- **sprawdzone na emulatorze / na zrzucie**: dekoder przechodzi testy na emulatorze albo na zapisie ramek z prawdziwej magistrali,
+- **z dokumentacji producenta**: mapa rejestrów od producenta, bez testu na urządzeniu.
 
-Prosto z GitHuba, np. w Home Assistant:
+**Wpisy Modbus** (Gree Versati) to czysty YAML na `modbus_controller`, bez własnego komponentu i bez `external_components`: tylko sensory, odczyty FC01 i FC03, żadnych encji zapisu. Mapa rejestrów z dokumentacji producenta leży w [`tools/maps/gree-versati3.json`](../tools/maps/gree-versati3.json) (adres, typ, skala, jednostka, strona PDF), emulator slave'a z tej mapy w [`tools/modbus_sim.py`](../tools/modbus_sim.py), a `tools/test_modbus_sim.py` sprawdza, że pakiet zgadza się z mapą i że niczego nie zapisuje. Adres slave ustawia się w menu panelu i podaje podstawieniem `gree_adres` (domyślnie 1). Ostrzeżenia dotyczące okablowania (żyła +12 V, brak izolacji Breakoutu, drugi master na magistrali BMS) są w nagłówku [`packages/devices/gree-versati.yaml`](packages/devices/gree-versati.yaml). Dokumentacja producenta dotyczy „Versati heat pump water heater” bez numeru generacji, więc zgodność Versati II i IV jest niesprawdzona.
 
-    external_components:
-      - source:
-          type: git
-          url: https://github.com/jchrzaniuk/MRB-Heat
-          ref: main
-          path: esphome/components
-        components: [plum_listener]
+### Projekty innych autorów
 
-## Opcje
+Te urządzenia mają już działające projekty ESPHome. Nie są częścią MRB-Heat i działają na własnych zasadach (licencja, zakres, zapis nastaw). Pomoc z płytką z tego repo: patrz „Jak wgrać” niżej.
 
-    uart:
-      id: bus
-      tx_pin: GPIO5
-      rx_pin: GPIO6
-      baud_rate: 115200
-      rx_buffer_size: 4096
+| Urządzenie | Projekt | Port | Uwagi |
+|---|---|---|---|
+| Pompy ciepła Midea M-thermal i klony (Kaisai, Ferroli, York, Kaysun…) | [Mosibi/Midea-heat-pump-ESPHome](https://github.com/Mosibi/Midea-heat-pump-ESPHome) | Modbus RTU, zaciski H1/H2 panelu | odczyt i sterowanie |
+| Rekuperatory ze sterownikiem Compit C14 (Awenta Pro Auros i inne) | [d-lebed/esphome-awenta-auros](https://github.com/d-lebed/esphome-awenta-auros) | RS-485 panel↔sterownik | komponent ESPHome |
+| Rekuperatory Compit AERO z panelem NANO XS | [pawelcel/esphome-compit-c14-rekuperacja](https://github.com/pawelcel/esphome-compit-c14-rekuperacja) | RS-485, ESP między panelem a sterownikiem | odczyt i sterowanie, wymaga rozcięcia magistrali |
+| Timel SKZP-02 | [McMabb/timel-skzp-esphome](https://github.com/McMabb/timel-skzp-esphome) | RS-232 (DB9) | tylko odczyt; RS-232, nie RS-485 |
 
-    plum_listener:
-      id: ecomax
-      uart_id: bus
-      de_pin: GPIO3
-      dump_buffer_size: 1MB
-      dump_fallback_size: 16kB
-      dump_port: 8080
-      data_timeout: 60s
-      publish_min_interval: 5s
-      publish_max_interval: 60s
+## Jak wgrać
 
-| Opcja | Domyślnie | Znaczenie |
-|---|---|---|
-| `uart_id` | — | UART magistrali, 115200 8N1, `rx_buffer_size` co najmniej 2048 |
-| `de_pin` | brak | pin kierunku transmisji; komponent ustawia go na odbiór zaraz po starcie. Nakładka V1.2 przełącza kierunek sama, więc pin jest zabezpieczeniem dla innych nakładek |
-| `polling` | `false` | odpytywanie tylko do odczytu: po oknie nasłuchu wsad nadaje jako ecoNET (0x56) wyłącznie ramki 25, 85, 176, 192. Wymaga `de_pin` i `tx_pin` w UART. Niesprawdzone na prawdziwym kotle |
-| `listen_before_polling` | `60s` | okno nasłuchu po starcie, w którym wsad nic nie nadaje; ramka od innego ecoNET w trakcie pracy blokuje nadawanie do restartu |
-| `dump_buffer_size` | `1MB` | bufor podglądu ramek w PSRAM |
-| `dump_fallback_size` | `16kB` | bufor w RAM, gdy PSRAM jest niedostępny |
-| `dump_port` | `8080` | port strony podglądu ramek; `0` wyłącza stronę |
-| `data_timeout` | `60s` | po tym czasie bez nowych danych encje przechodzą w stan nieznany |
-| `publish_min_interval` | `5s` | zmieniona wartość trafia do Home Assistant najwyżej raz na ten czas |
-| `publish_max_interval` | `60s` | niezmieniona wartość jest odświeżana co ten czas |
+**ESPHome Builder w Home Assistant.** Dodaj nowe urządzenie, usuń z wygenerowanego pliku blok `esp32:` i dopisz część „MRB-Heat” z pliku w [`gotowe/`](gotowe/). Pakiety i komponent ESPHome pobierze z GitHuba.
 
-## Tryb odpytywania
+**Z klonu repo.** Skopiuj `examples/secrets.example.yaml` do `examples/secrets.yaml`, uzupełnij i uruchom `esphome run esphome/examples/xiao-s3-plus-pasywny.yaml` (wariant MQTT: `xiao-s3-mqtt.yaml`). Podłączenie opisuje [README w katalogu głównym](../README.md).
 
-Domyślnie komponent niczego nie nadaje. Z `polling: true` nadaje tylko: 25 (StartMaster), 85 (prośba o schemat RegulatorData, gdy nie ma schematu z magistrali), 176 i 192 (odpowiedzi na CheckDevice i ProgramVersion od regulatora). Typ jest sprawdzany w jednym miejscu (`lib/plumframe/src/read_only_client.cpp`), a test fuzz pilnuje, że nic innego nie wyjdzie. Nadaje tylko w ciszy na magistrali, a po wykryciu cudzego ecoNET (np. ecoNET300) przestaje nadawać do restartu (`polling_state` = `blocked_econet`). Nadane ramki są w podglądzie jako linie `#TX <czas> <hex>`. Niesprawdzone na prawdziwym kotle: DE przy nadawaniu, echo nakładki, zachowanie regulatora (sprawdzone tylko z emulatorem `tools/plum_sim.py`, także z `--require-start-master`).
+## Budowa
 
-## Encje
+```
+esphome/
+  components/       komponenty (plum_listener, atmos_listener); każdy ma własne README z opcjami i encjami
+  packages/
+    boards/         płytka: układ, pamięć, piny RS-485 jako ${rs485_tx} ${rs485_rx} ${rs485_de}
+    devices/        urządzenie: UART (prędkość, parzystość), komponent (albo modbus_controller), encje
+    common/         Wi-Fi, API, OTA, panel WWW (base.yaml), wariant MQTT (mqtt.yaml)
+  gotowe/           konfiguracje do ESPHome Builder: płytka + urządzenie z GitHuba
+  examples/         konfiguracje do budowania z klonu repo: te same pakiety, komponent lokalnie
+```
 
-Każdą encję włączasz osobno, podając jej klucz i nazwę, np. `heating_temp: {name: "Kocioł temperatura"}`.
-
-### sensor
-
-- Temperatury: `heating_temp`, `feeder_temp`, `water_heater_temp`, `outside_temp`, `return_temp`, `exhaust_temp`, `optical_temp`, `upper_buffer_temp`, `lower_buffer_temp`, `upper_solar_temp`, `lower_solar_temp`, `fireplace_temp`, `total_gain`, `hydraulic_coupler_temp`, `exchanger_temp`, `air_in_temp`, `air_out_temp`.
-- Kocioł i paliwo: `fan_power`, `fuel_level`, `boiler_load`, `boiler_power`, `fuel_consumption`, `heating_target`, `heating_status`, `water_heater_target`, `water_heater_status`, `pending_alerts`.
-- Sonda lambda: `lambda_level`, `lambda_target`, `lambda_state`.
-- Diagnostyka: `frames_ok`, `errors_crc`, `errors_end`, `errors_len`, `errors_junk`, `bytes_in`, `bytes_junk`, `frame_age`, `sensor_age`, `dump_used`, `schema_entries`, `regdata_undecoded`.
-- `regdata`: lista wartości z ramki RegulatorData. Każdą wskazujesz numerem parametru (`param_id`), opcjonalnie z mnożnikiem (`scale`). Numery parametrów zależą od modelu regulatora.
-
-### text_sensor
-
-- `state`: stan kotła (`off`, `stabilization`, `kindling`, `working`, `supervision`, `paused`, `standby`, `burning_off`, `alert`, `manual`, `unsealing`, `other`).
-- Wersje: `program_version`, `module_a_version`, `module_b_version`, `module_c_version`, `ecolambda_version`, `ecoster_version`, `panel_version`.
-- `schema_status`: stan schematu RegulatorData.
-- `polling_state`: stan trybu odpytywania (`passive`, `listening`, `active`, `blocked_econet`).
-
-### binary_sensor
-
-- `data_fresh`: czy dane z magistrali są aktualne.
-- Wyjścia: `fan`, `feeder`, `heating_pump`, `water_heater_pump`, `circulation_pump`, `lighter`, `alarm`, `outer_boiler`, `fan2_exhaust`, `feeder2`, `outer_feeder`, `solar_pump`, `fireplace_pump`, `gcz_contact`, `blow_fan1`, `blow_fan2`.
-- Flagi pomp: `heating_pump_flag`, `water_heater_pump_flag`, `circulation_pump_flag`, `solar_pump_flag`.
-
-Gdy danych brakuje albo są starsze niż `data_timeout`, czujniki liczbowe mają stan nieznany, a tekstowe wartość `unknown`. Czujniki binarne nie są wtedy aktualizowane, oprócz `data_fresh`.
-
-Komponent zapisuje ostatni poprawny schemat ramki RegulatorData w pamięci flash i wczytuje go po restarcie.
-
-## Podgląd ramek
-
-| Adres | Działanie |
-|---|---|
-| `http://<adres>:8080/plum/` | strona podglądu |
-| `GET /plum/dump.txt` | pobranie zapisanych ramek |
-| `GET /plum/dump.txt?clear=1` | pobranie i usunięcie pobranych ramek z bufora |
-| `GET /plum/dump.txt?limit=N` | pobranie najwyżej N bajtów |
-| `POST /plum/clear` | wyczyszczenie bufora |
-
-Każda linia pliku to jedno zdarzenie: czas w milisekundach, status (`ok`, `crc`, `end`, `len`, `junk`) i bajty w zapisie szesnastkowym. Format opisuje `lib/plumframe/README.md`.
-
-Strona podglądu nie ma hasła. Używaj jej tylko w sieci lokalnej.
+Konfiguracja = pakiet płytki + pakiet urządzenia (+ `common/` w wersji z klonu). Nowa płytka to nowy plik w `boards/` z tymi samymi trzema podstawieniami. Nowe urządzenie to nowy plik w `devices/`.
 
 ## Licencja
 
-Komponent jest na licencji MIT. Wsad zbudowany przez ESPHome zawiera kod ESPHome na licencji GPLv3, więc gotowy plik `.bin` podlega GPLv3.
+Komponenty i pakiety są na licencji MIT. Wsad zbudowany przez ESPHome zawiera kod ESPHome na licencji GPLv3, więc gotowy plik `.bin` podlega GPLv3. Nazwy producentów służą tylko do opisu zgodności.

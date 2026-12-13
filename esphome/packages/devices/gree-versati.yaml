@@ -1,0 +1,473 @@
+# Urządzenie: pompa ciepła Gree Versati III (R32), Modbus RTU przez złącze BMS przewodowego panelu.
+# TYLKO ODCZYT: pakiet ma wyłącznie encje sensor, binary_sensor i text_sensor oraz odczyty FC01 (bity)
+# i FC03 (rejestry). Nie ma żadnych encji zapisu (number, select, switch, output), write_lambda ani
+# custom_command; pilnuje tego tools/test_modbus_sim.py. Mapa: tools/maps/gree-versati3.json
+# (adresy, typy, skale i strony PDF), emulator: tools/modbus_sim.py.
+#
+# Status: z dokumentacji producenta („Gree Modbus Protocol V1.5”), NIESPRAWDZONE NA URZĄDZENIU.
+# Sprawdzono tylko spójność tego pliku z mapą na emulatorze. Wersje Versati II i IV: niesprawdzone,
+# dokumentacja dotyczy „Versati heat pump water heater” bez numeru generacji.
+#
+# Łącze (według dokumentacji): RS-485, Modbus RTU, 9600 8N1. Złącze BMS przewodowego panelu, wersja
+# 2-żyłowa: 1 = B, 2 = A. Panel jest slave'em; jego adres ustawia się w menu panelu (COMMISSION >
+# FUNCTION > Address), nie może być 0 ani 126. Dokumentacja nie podaje wartości fabrycznej, więc
+# ${gree_adres} trzeba ustawić tak jak w panelu (podstawienie w pliku głównym).
+#
+# UWAGI:
+# - Wersja 4-żyłowa złącza ma żyłę +12 V (1 = +12 V, 2 = B, 3 = A, 4 = GND). NIE łącz +12 V z płytką:
+#   Breakout V1.2 zasila się z XIAO, a +12 V z panelu zniszczy układ RS-485. Podłącz tylko A, B i masę
+#   (GND tylko w wersji 4-żyłowej; wersja 2-żyłowa masy nie ma: wspólna masa niesprawdzona).
+# - Breakout V1.2 NIE jest izolowany galwanicznie. Przy zasilaniu płytki z innego źródła niż panel
+#   (np. USB komputera) różnica potencjałów mas może uszkodzić którąś ze stron.
+# - Wsad jest masterem. Jeśli do tego samego złącza BMS jest już podłączony inny master (system BMS,
+#   zdalny monitoring Gree), dwóch masterów na jednej linii nie wolno mieć: odpowiedzi się pomieszają.
+#   Dokumentacja mówi też, że sterowanie z BMS i monitoringu jest równorzędne (liczy się późniejsze
+#   polecenie); wsad niczego nie wysyła poza odczytami.
+# - Pin DE/RE (${rs485_de}) nie jest używany: Breakout V1.2 przełącza kierunek sam (patrz pakiet
+#   płytki), a bez flow_control_pin pin zostaje nieruszony. Dla nakładki bez automatyki kierunku
+#   dopisz do `modbus:` linię `flow_control_pin: ${rs485_de}`.
+# - Adresy rejestrów liczone od 0, jak w dokumentacji. Gdyby urządzenie odpowiadało przesunięte o 1,
+#   wszystkie wartości będą obok: pierwszy objaw to nonsensowna temperatura zewnętrzna.
+# - Wymaga pakietu płytki (podstawienia ${rs485_tx}, ${rs485_rx}). Nie potrzebuje external_components.
+
+substitutions:
+  gree_adres: "1"          # adres slave z menu panelu (1-255 bez 126; ESPHome przyjmuje 1-247)
+  gree_odswiezanie: 30s    # okres odpytywania; dane zmieniają się wolno
+
+uart:
+  id: bus
+  tx_pin: ${rs485_tx}
+  rx_pin: ${rs485_rx}
+  baud_rate: 9600
+  data_bits: 8
+  parity: NONE
+  stop_bits: 1
+
+modbus:
+  id: gree_modbus
+  uart_id: bus
+
+modbus_controller:
+  - id: gree
+    modbus_id: gree_modbus
+    address: ${gree_adres}
+    update_interval: ${gree_odswiezanie}
+
+sensor:
+  - platform: modbus_controller
+    modbus_controller_id: gree
+    id: gree_set_mode
+    name: "Tryb (nastawa), kod"
+    register_type: holding
+    address: 2
+    value_type: U_WORD
+    internal: true
+  - platform: modbus_controller
+    modbus_controller_id: gree
+    id: gree_set_disinfection_temp
+    name: "Dezynfekcja temperatura (nastawa)"
+    register_type: holding
+    address: 4
+    value_type: U_WORD
+    unit_of_measurement: "°C"
+    device_class: temperature
+    state_class: measurement
+    accuracy_decimals: 0
+  - platform: modbus_controller
+    modbus_controller_id: gree
+    id: gree_set_wot_cool
+    name: "Chłodzenie temperatura wody (nastawa)"
+    register_type: holding
+    address: 9
+    value_type: U_WORD
+    unit_of_measurement: "°C"
+    device_class: temperature
+    state_class: measurement
+    accuracy_decimals: 0
+  - platform: modbus_controller
+    modbus_controller_id: gree
+    id: gree_set_wot_heat
+    name: "Grzanie temperatura wody (nastawa)"
+    register_type: holding
+    address: 10
+    value_type: U_WORD
+    unit_of_measurement: "°C"
+    device_class: temperature
+    state_class: measurement
+    accuracy_decimals: 0
+  - platform: modbus_controller
+    modbus_controller_id: gree
+    id: gree_set_rt_cool
+    name: "Chłodzenie temperatura pomieszczenia (nastawa)"
+    register_type: holding
+    address: 11
+    value_type: U_WORD
+    unit_of_measurement: "°C"
+    device_class: temperature
+    state_class: measurement
+    accuracy_decimals: 0
+  - platform: modbus_controller
+    modbus_controller_id: gree
+    id: gree_set_rt_heat
+    name: "Grzanie temperatura pomieszczenia (nastawa)"
+    register_type: holding
+    address: 12
+    value_type: U_WORD
+    unit_of_measurement: "°C"
+    device_class: temperature
+    state_class: measurement
+    accuracy_decimals: 0
+  - platform: modbus_controller
+    modbus_controller_id: gree
+    id: gree_set_tank
+    name: "CWU temperatura (nastawa)"
+    register_type: holding
+    address: 13
+    value_type: U_WORD
+    unit_of_measurement: "°C"
+    device_class: temperature
+    state_class: measurement
+    accuracy_decimals: 0
+  - platform: modbus_controller
+    modbus_controller_id: gree
+    id: gree_set_onoff
+    name: "Włączenie (nastawa), kod"
+    register_type: holding
+    address: 42
+    value_type: U_WORD
+    internal: true
+  - platform: modbus_controller
+    modbus_controller_id: gree
+    id: gree_set_power_limit
+    name: "Limit mocy (nastawa)"
+    register_type: holding
+    address: 43
+    value_type: U_WORD
+    unit_of_measurement: "kW"
+    device_class: power
+    state_class: measurement
+    accuracy_decimals: 1
+    filters:
+      - multiply: 0.1
+  - platform: modbus_controller
+    modbus_controller_id: gree
+    id: gree_unit_status
+    name: "Stan pracy jednostki, kod"
+    register_type: holding
+    address: 117
+    value_type: U_WORD
+    internal: true
+  - platform: modbus_controller
+    modbus_controller_id: gree
+    id: gree_t_outdoor
+    name: "Temperatura zewnętrzna"
+    register_type: holding
+    address: 118
+    value_type: S_WORD
+    unit_of_measurement: "°C"
+    device_class: temperature
+    state_class: measurement
+    accuracy_decimals: 0
+  - platform: modbus_controller
+    modbus_controller_id: gree
+    id: gree_t_discharge
+    name: "Temperatura tłoczenia sprężarki"
+    register_type: holding
+    address: 119
+    value_type: S_WORD
+    unit_of_measurement: "°C"
+    device_class: temperature
+    state_class: measurement
+    accuracy_decimals: 0
+  - platform: modbus_controller
+    modbus_controller_id: gree
+    id: gree_t_defrost
+    name: "Temperatura odszraniania"
+    register_type: holding
+    address: 120
+    value_type: S_WORD
+    unit_of_measurement: "°C"
+    device_class: temperature
+    state_class: measurement
+    accuracy_decimals: 0
+  - platform: modbus_controller
+    modbus_controller_id: gree
+    id: gree_t_suction
+    name: "Temperatura ssania"
+    register_type: holding
+    address: 121
+    value_type: S_WORD
+    unit_of_measurement: "°C"
+    device_class: temperature
+    state_class: measurement
+    accuracy_decimals: 0
+  - platform: modbus_controller
+    modbus_controller_id: gree
+    id: gree_t_water_out
+    name: "Temperatura wody wyjściowej (zasilanie)"
+    register_type: holding
+    address: 125
+    value_type: S_WORD
+    unit_of_measurement: "°C"
+    device_class: temperature
+    state_class: measurement
+    accuracy_decimals: 0
+  - platform: modbus_controller
+    modbus_controller_id: gree
+    id: gree_t_water_in
+    name: "Temperatura wody wejściowej (powrót)"
+    register_type: holding
+    address: 127
+    value_type: S_WORD
+    unit_of_measurement: "°C"
+    device_class: temperature
+    state_class: measurement
+    accuracy_decimals: 0
+  - platform: modbus_controller
+    modbus_controller_id: gree
+    id: gree_t_tank
+    name: "Temperatura zbiornika CWU"
+    register_type: holding
+    address: 128
+    value_type: S_WORD
+    unit_of_measurement: "°C"
+    device_class: temperature
+    state_class: measurement
+    accuracy_decimals: 0
+  - platform: modbus_controller
+    modbus_controller_id: gree
+    id: gree_t_room_remote
+    name: "Temperatura pomieszczenia (czujnik zdalny)"
+    register_type: holding
+    address: 129
+    value_type: S_WORD
+    unit_of_measurement: "°C"
+    device_class: temperature
+    state_class: measurement
+    accuracy_decimals: 0
+  - platform: modbus_controller
+    modbus_controller_id: gree
+    id: gree_thermostat_state
+    name: "Stan termostatu, kod"
+    register_type: holding
+    address: 132
+    value_type: U_WORD
+    internal: true
+  - platform: modbus_controller
+    modbus_controller_id: gree
+    id: gree_disinfection_state
+    name: "Dezynfekcja stan, kod"
+    register_type: holding
+    address: 135
+    value_type: U_WORD
+    internal: true
+  - platform: modbus_controller
+    modbus_controller_id: gree
+    id: gree_freq_set
+    name: "Częstotliwość sprężarki zadana"
+    register_type: holding
+    address: 142
+    value_type: U_WORD
+    unit_of_measurement: "Hz"
+    device_class: frequency
+    state_class: measurement
+    accuracy_decimals: 0
+  - platform: modbus_controller
+    modbus_controller_id: gree
+    id: gree_freq_run
+    name: "Częstotliwość sprężarki"
+    register_type: holding
+    address: 143
+    value_type: U_WORD
+    unit_of_measurement: "Hz"
+    device_class: frequency
+    state_class: measurement
+    accuracy_decimals: 0
+
+text_sensor:   # nazwy stanów z kodów rejestrów (tabela w mapie: pole enum)
+  - platform: template
+    name: "Tryb (nastawa)"
+    id: gree_set_mode_tekst
+    update_interval: ${gree_odswiezanie}
+    lambda: |-
+      if (std::isnan(id(gree_set_mode).state)) return {};
+      switch ((int) id(gree_set_mode).state) {
+        case 1: return std::string("Grzanie");
+        case 2: return std::string("CWU");
+        case 3: return std::string("Chłodzenie + CWU");
+        case 4: return std::string("Grzanie + CWU");
+        case 5: return std::string("Chłodzenie");
+        default: return std::string("kod ") + std::to_string((int) id(gree_set_mode).state);
+      }
+  - platform: template
+    name: "Włączenie (nastawa)"
+    id: gree_set_onoff_tekst
+    update_interval: ${gree_odswiezanie}
+    lambda: |-
+      if (std::isnan(id(gree_set_onoff).state)) return {};
+      switch ((int) id(gree_set_onoff).state) {
+        case 170: return std::string("Włączona");
+        case 85: return std::string("Wyłączona");
+        default: return std::string("kod ") + std::to_string((int) id(gree_set_onoff).state);
+      }
+  - platform: template
+    name: "Stan pracy jednostki"
+    id: gree_unit_status_tekst
+    update_interval: ${gree_odswiezanie}
+    lambda: |-
+      if (std::isnan(id(gree_unit_status).state)) return {};
+      switch ((int) id(gree_unit_status).state) {
+        case 1: return std::string("Chłodzenie");
+        case 2: return std::string("Grzanie");
+        case 6: return std::string("CWU");
+        case 8: return std::string("Wyłączona");
+        default: return std::string("kod ") + std::to_string((int) id(gree_unit_status).state);
+      }
+  - platform: template
+    name: "Stan termostatu"
+    id: gree_thermostat_state_tekst
+    update_interval: ${gree_odswiezanie}
+    lambda: |-
+      if (std::isnan(id(gree_thermostat_state).state)) return {};
+      switch ((int) id(gree_thermostat_state).state) {
+        case 1: return std::string("Chłodzenie");
+        case 2: return std::string("Grzanie");
+        case 3: return std::string("Wył.");
+        default: return std::string("kod ") + std::to_string((int) id(gree_thermostat_state).state);
+      }
+  - platform: template
+    name: "Dezynfekcja stan"
+    id: gree_disinfection_state_tekst
+    update_interval: ${gree_odswiezanie}
+    lambda: |-
+      if (std::isnan(id(gree_disinfection_state).state)) return {};
+      switch ((int) id(gree_disinfection_state).state) {
+        case 0: return std::string("Wył.");
+        case 1: return std::string("W toku");
+        case 2: return std::string("Zakończona");
+        case 3: return std::string("Nieudana");
+        default: return std::string("kod ") + std::to_string((int) id(gree_disinfection_state).state);
+      }
+
+binary_sensor:
+  - platform: modbus_controller
+    modbus_controller_id: gree
+    id: gree_disinfection_on
+    name: "Dezynfekcja włączona"
+    register_type: coil
+    address: 23
+  - platform: modbus_controller
+    modbus_controller_id: gree
+    id: gree_compressor
+    name: "Sprężarka"
+    register_type: coil
+    address: 80
+    device_class: running
+  - platform: modbus_controller
+    modbus_controller_id: gree
+    id: gree_odu_fan
+    name: "Wentylator jednostki zewnętrznej"
+    register_type: coil
+    address: 81
+    device_class: running
+  - platform: modbus_controller
+    modbus_controller_id: gree
+    id: gree_four_way_valve
+    name: "Zawór 4-drogowy"
+    register_type: coil
+    address: 83
+  - platform: modbus_controller
+    modbus_controller_id: gree
+    id: gree_defrosting
+    name: "Odszranianie"
+    register_type: coil
+    address: 86
+  - platform: modbus_controller
+    modbus_controller_id: gree
+    id: gree_err_comm_idu_odu
+    name: "Błąd komunikacji jednostek wewnętrznej i zewnętrznej"
+    register_type: coil
+    address: 98
+    device_class: problem
+    entity_category: diagnostic
+  - platform: modbus_controller
+    modbus_controller_id: gree
+    id: gree_prot_system_recoverable
+    name: "Zabezpieczenie układu (ustępujące)"
+    register_type: coil
+    address: 102
+    device_class: problem
+    entity_category: diagnostic
+  - platform: modbus_controller
+    modbus_controller_id: gree
+    id: gree_prot_system_irrecoverable
+    name: "Zabezpieczenie układu (trwałe)"
+    register_type: coil
+    address: 103
+    device_class: problem
+    entity_category: diagnostic
+  - platform: modbus_controller
+    modbus_controller_id: gree
+    id: gree_other_heat_source
+    name: "Dodatkowe źródło ciepła"
+    register_type: coil
+    address: 169
+    device_class: running
+  - platform: modbus_controller
+    modbus_controller_id: gree
+    id: gree_flow_switch_open
+    name: "Czujnik przepływu wody otwarty"
+    register_type: coil
+    address: 170
+  - platform: modbus_controller
+    modbus_controller_id: gree
+    id: gree_eheater_1
+    name: "Grzałka 1 jednostki wewnętrznej"
+    register_type: coil
+    address: 171
+    device_class: running
+  - platform: modbus_controller
+    modbus_controller_id: gree
+    id: gree_eheater_2
+    name: "Grzałka 2 jednostki wewnętrznej"
+    register_type: coil
+    address: 172
+    device_class: running
+  - platform: modbus_controller
+    modbus_controller_id: gree
+    id: gree_tank_heater
+    name: "Grzałka zbiornika CWU"
+    register_type: coil
+    address: 173
+    device_class: running
+  - platform: modbus_controller
+    modbus_controller_id: gree
+    id: gree_water_pump
+    name: "Pompa obiegowa"
+    register_type: coil
+    address: 175
+    device_class: running
+  - platform: modbus_controller
+    modbus_controller_id: gree
+    id: gree_prot_water_flow
+    name: "Zabezpieczenie przepływu wody"
+    register_type: coil
+    address: 188
+    device_class: problem
+    entity_category: diagnostic
+  - platform: modbus_controller
+    modbus_controller_id: gree
+    id: gree_prot_idu_recoverable
+    name: "Zabezpieczenie jednostki wewnętrznej (ustępujące)"
+    register_type: coil
+    address: 190
+    device_class: problem
+    entity_category: diagnostic
+  - platform: modbus_controller
+    modbus_controller_id: gree
+    id: gree_prot_idu_irrecoverable
+    name: "Zabezpieczenie jednostki wewnętrznej (trwałe)"
+    register_type: coil
+    address: 191
+    device_class: problem
+    entity_category: diagnostic

@@ -8,15 +8,4 @@
 
 packages:
   baza: !include xiao-s3-plus-pasywny.yaml
-
-api: !remove
-
-mqtt:
-  broker: !secret mqtt_broker
-  port: 1883
-  username: !secret mqtt_user        # puste = broker bez logowania
-  password: !secret mqtt_password
-  discovery: true
-  discovery_prefix: homeassistant
-  # unique_id z adresem MAC: dwie płytki o tej samej nazwie nie nadpiszą sobie encji w HA
-  discovery_unique_id_generator: mac
+  mqtt: !include ../packages/common/mqtt.yaml

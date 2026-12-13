@@ -1,0 +1,28 @@
+# MRB-Heat: Plum ecoMAX na Seeed XIAO ESP32-S3 (także Plus) + RS485 Breakout Board for XIAO (V1.2).
+# Tylko odczyt: domyślnie nic nie jest nadawane na magistralę.
+#
+# Do ESPHome Builder w Home Assistant (bez klonowania repo):
+#   1. Dodaj nowe urządzenie w ESPHome Builder. Kreator wygeneruje plik z blokami
+#      esphome, esp32, logger, api, ota, wifi i captive_portal.
+#   2. Usuń z tego pliku blok `esp32:` (ustawia go pakiet płytki).
+#   3. Dopisz na końcu wszystko spod linii „MRB-Heat” niżej i zainstaluj.
+# Pakiety i komponent pobiera ESPHome z GitHuba. Opcje urządzenia i encje:
+# esphome/components/plum_listener/README.md. Pełna wersja lokalna: esphome/examples/.
+
+# ---- MRB-Heat ----
+
+external_components:
+  - source:
+      type: git
+      url: https://github.com/jchrzaniuk/MRB-Heat
+      ref: main
+      path: esphome/components
+    components: [plum_listener]
+
+packages:
+  mrb_heat:
+    url: https://github.com/jchrzaniuk/MRB-Heat
+    ref: main
+    files:
+      - esphome/packages/boards/xiao-s3-rs485.yaml
+      - esphome/packages/devices/plum-ecomax.yaml

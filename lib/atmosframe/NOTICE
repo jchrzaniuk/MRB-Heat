@@ -1,0 +1,51 @@
+NOTICE (atmosframe)
+
+Biblioteka atmosframe jest na licencji MIT (patrz LICENSE),
+Copyright (c) 2026 Jakub Chrzaniuk.
+
+Format ramki ATMOSNET (znaczniki EE BB, układ nagłówka, rodzaje ramek 1/2/4/F,
+rozmiary), parametry sum kontrolnych (CRC-8 nagłówka: wielomian 0x2F, init 0xFF;
+CRC-16/XMODEM payloadu) oraz zachowanie resynchronizacji strumienia (odrzucanie
+jednego bajtu po błędzie, zliczanie crc_failures i discarded_bytes, zachowanie
+końcowego 0xEE) zostały przeniesione z projektu py-atmos-serial
+(https://github.com/marpi82/py-atmos-serial), commit 61c5e27, udostępnionego na
+licencji MIT:
+
+  MIT License
+
+  Copyright (c) 2026 MarPi82
+
+  Permission is hereby granted, free of charge, to any person obtaining a copy
+  of this software and associated documentation files (the "Software"), to deal
+  in the Software without restriction, including without limitation the rights
+  to use, copy, modify, merge, publish, distribute, sublicense, and/or sell
+  copies of the Software, and to permit persons to whom the Software is
+  furnished to do so, subject to the following conditions:
+
+  The above copyright notice and this permission notice shall be included in all
+  copies or substantial portions of the Software.
+
+  THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR
+  IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,
+  FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE
+  AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER
+  LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
+  OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
+  SOFTWARE.
+
+Dekodowanie treści ramek (include/atmosframe/telemetry.h, src/telemetry.cpp): układ
+bloków C0 do WG1000 (adres 0B0001), krótkie odpowiedzi na FFC0FF, strony wyświetlacza
+(adres 000010, prefiks 08 05 06 10, numery opisów linii, kody kanałów AF..VI5, skala
+słowa 16-bitowego jako °C/%RH) i reguły okna wieloramkowego pochodzą z dekoderów
+telemetrii py-atmos-serial (telemetry/pipeline.py, telemetry/decoders/c0_wg.py,
+c0_reply.py, display.py, protocol/half.py), commit 61c5e27, licencja MIT jak wyżej.
+
+Kod C++ jest napisany od nowa (to nie jest kopia kodu Pythona), ale odtwarza
+zachowanie FrameParser i dekoderów telemetrii z py-atmos-serial.
+
+Pliki tests/fixtures/synthetic.bin i telemetry.bin są syntetyczne: generuje go
+tools/atmosframe_fixture_gen.py (ramki przez encode_frame z py-atmos-serial,
+uszkodzenia ręczne), własny.
+
+Wyrocznia testów (tools/atmosframe_oracle.py) uruchamia py-atmos-serial w commicie
+61c5e27 jako zewnętrzne narzędzie, nie jest dołączana do biblioteki.

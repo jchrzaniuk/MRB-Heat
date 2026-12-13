@@ -1,0 +1,25 @@
+# MRB-Heat: wsad pasywny dla sterownika ATMOS ACD 03/04 na Seeed XIAO ESP32-S3 (także Plus)
+# + RS485 Breakout Board for XIAO (V1.2). Tylko odczyt: nic nie jest nadawane na magistralę.
+#
+#   cp esphome/examples/secrets.example.yaml esphome/examples/secrets.yaml   # i uzupełnij
+#   esphome run esphome/examples/xiao-s3-atmos.yaml
+#
+# Plik składa się z pakietów z esphome/packages/ (płytka, część wspólna, urządzenie) i bierze
+# komponent ze ścieżki lokalnej, więc wymaga repo w całości (dekoder to lib/atmosframe).
+# Wersja do wklejenia w ESPHome Builder w Home Assistant (wszystko z GitHuba):
+# esphome/gotowe/atmos-acd-xiao-s3.yaml.
+
+esphome:
+  name: mrb-heat-atmos
+  friendly_name: MRB-Heat ATMOS (pasywny)
+
+external_components:
+  - source:
+      type: local
+      path: ../components
+    components: [atmos_listener]
+
+packages:
+  plytka: !include ../packages/boards/xiao-s3-rs485.yaml
+  wspolne: !include ../packages/common/base.yaml
+  urzadzenie: !include ../packages/devices/atmos-acd.yaml

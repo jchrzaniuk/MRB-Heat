@@ -1,0 +1,22 @@
+# Płytka: Seeed XIAO ESP32-S3 (także Plus) + RS485 Breakout Board for XIAO (V1.2).
+# Pakiet ustawia układ i pamięć oraz podaje piny magistrali jako podstawienia
+# ${rs485_tx}, ${rs485_rx}, ${rs485_de}. UART definiuje pakiet urządzenia, bo prędkość
+# i parzystość zależą od urządzenia.
+
+substitutions:
+  rs485_tx: GPIO5   # D4, TX nakładki
+  rs485_rx: GPIO6   # D5, RX nakładki
+  rs485_de: GPIO3   # D2, DE nakładki; V1.2 przełącza kierunek sama, pin jest zabezpieczeniem
+
+esp32:
+  board: seeed_xiao_esp32s3   # wariant Plus nie ma osobnej definicji w ESPHome
+  flash_size: 8MB             # XIAO ESP32-S3 ma 8 MB, Plus 16 MB; 8MB działa na obu
+  framework:
+    type: esp-idf
+
+# XIAO ESP32-S3 i S3 Plus mają 8 MB PSRAM typu OCTAL (ESP32-S3R8). Źródło: karta płytki na espboards.dev
+# (psram: mode: octal, speed: 80MHz; w PlatformIO memory_type = qio_opi) oraz Arduino-esp32
+# (wariant XIAO_ESP32S3_PLUS, PSRAM "OPI"). Tryb octal wymusza przy 80 MHz i zajmuje GPIO33-37.
+psram:
+  mode: octal
+  speed: 80MHz
